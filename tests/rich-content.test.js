@@ -5,11 +5,22 @@ test('ABOUT exposes whole title Korean English and caption without separate foot
  const src=read('about.html'),m=inspect(src,'about.html'),item=m.sections.find(s=>s.kind==='aboutItem');const fields=m.sections.filter(s=>s.parent===item.id).flatMap(s=>s.fieldIds).map(id=>m.fields.find(f=>f.id===id));
  assert.equal(fields.length,4);assert.ok(fields.every(f=>f.rich));assert.match(fields[1].plain,/핵심가치가 있었습니다/);assert.ok(!fields.some(f=>f.value==='1'));assert.match(fields[3].value,/<a href="https:\/\/www.facebook.com/);assert.equal(applyEdits(src,'about.html',{}),src);
 });
-test('INFO retains line breaks in one field and rich edits safely publish breaks and links',()=>{
- const src=read('info.html'),m=inspect(src,'info.html'),f=m.fields.find(f=>f.rich&&f.label.includes('body kr'));
- assert.match(f.value,/<br>/);assert.equal(cleanRich('첫 줄\n둘째 줄'),'첫 줄<br>둘째 줄');assert.equal(cleanRich('첫 줄<div>둘째 줄</div>'),'첫 줄<br>둘째 줄');const value='첫 줄<br>둘째 줄 <strong>강조</strong> <a href="https://example.com/">링크</a>';
- const out=applyEdits(src,'info.html',{[f.id]:value});assert.match(out,/첫 줄<br>둘째 줄 <strong>강조/);assert.match(out,/href="https:\/\/example.com\/"/);
- assert.equal(cleanRich('<img src=x onerror=alert(1)><script>alert(1)</script><b onclick="evil()">Safe</b>'),'<b>Safe</b>');assert.throws(()=>cleanRich('<a href="javascript:alert(1)">bad</a>'));
+test('INFO retains line breaks in one field and rich edits safely publish breaks and links', () => {
+  const source = '<div class="info-section-body-kr">기존 첫 줄<br>기존 둘째 줄</div>';
+  const { fields } = inspect(source, 'info.html');
+  assert.equal(fields.length, 1);
+  const [field] = fields;
+  assert.equal(field.rich, true);
+  assert.equal(field.value, '기존 첫 줄<br>기존 둘째 줄');
+  assert.equal(cleanRich('첫 줄\n둘째 줄'), '첫 줄<br>둘째 줄');
+  assert.equal(cleanRich('첫 줄<div>둘째 줄</div>'), '첫 줄<br>둘째 줄');
+
+  const value = '첫 줄<br>둘째 줄 <strong>강조</strong> <a href="https://example.com/">링크</a>';
+  const edited = applyEdits(source, 'info.html', { [field.id]: value });
+  const safeLink = '<a href="https://example.com/" target="_blank" rel="noreferrer">링크</a>';
+  assert.equal(edited, `<div class="info-section-body-kr">첫 줄<br>둘째 줄 <strong>강조</strong> ${safeLink}</div>`);
+  assert.equal(cleanRich('<img src=x onerror="alert(1)"><script>alert(1)</script><b onclick="evil()">Safe</b>'), '<b>Safe</b>');
+  assert.throws(() => cleanRich('<a href="javascript:alert(1)">bad</a>'));
 });
 test('a project section can contain multiple images and text, reorder atomically, and survive emptying',()=>{
  const p='29cm-gift-curation.html';let src=read(p);src=changeStructure(src,p,{action:'add',template:'story',title:'Combined'});

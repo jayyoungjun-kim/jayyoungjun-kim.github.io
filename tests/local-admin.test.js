@@ -7,13 +7,32 @@ import { LocalAdmin } from '../lib/service.js';
 import { GitHub } from '../lib/github.js';
 const repository={GITHUB_OWNER:'jayyoungjun-kim',GITHUB_REPO:'jayyoungjun-kim.github.io',GITHUB_BRANCH:'master'};
 const site='https://jayyoungjun-kim.github.io';
+const publishedPdf = 'assets/uploads/00000000-0000-4000-8000-000000000001.pdf';
+const infoSource = `<!doctype html>
+<html lang="ko">
+<head><title>Info</title><script src="example.js"></script></head>
+<body>
+  <div class="info-section">
+    <div class="info-section-body-kr">기존 소개 문구</div>
+    <div class="info-section-download"><a href="/${publishedPdf}">이력서</a></div>
+  </div>
+</body>
+</html>`;
 async function fixture() {
   const indexedDB=new IDBFactory(),store=new BrowserStore(indexedDB);
-  const files=new Map(['index.html','info.html','29cm-gift-curation.html','JavaScript/script.js'].map(page=>[page,{sha:page,source:readFileSync(new URL('../'+page,import.meta.url),'utf8')}]));
+  const files=new Map(['index.html','29cm-gift-curation.html','JavaScript/script.js'].map(page=>[page,{sha:page,source:readFileSync(new URL('../'+page,import.meta.url),'utf8')}]));
+  files.set('info.html', { sha: 'info.html', source: infoSource });
   const writes=[];
   const github={env:{},async connect(){return{login:'jayyoungjun-kim'};},async file(page){assert.ok(files.has(page));return structuredClone(files.get(page));},async optionalFile(page){return files.has(page)?structuredClone(files.get(page)):null;},
     async pages(){return{head:{sha:'a'.repeat(40)},pages:[...files].map(([path,f])=>({path,sha:f.sha}))};},
-    async publish(input){assert.equal(files.get(input.page)?.sha||null,input.baseSha);writes.push(input);files.set(input.page,{source:input.source,sha:'newsha'});return{sha:'f'.repeat(40)};},async request(){throw Object.assign(new Error('not found'),{status:404});}};
+    async publish(input){assert.equal(files.get(input.page)?.sha||null,input.baseSha);writes.push(input);files.set(input.page,{source:input.source,sha:'newsha'});return{sha:'f'.repeat(40)};},
+    async request(route) {
+      if (route === `/contents/${publishedPdf}?ref=${repository.GITHUB_BRANCH}`) {
+        return { type: 'file', path: publishedPdf };
+      }
+      throw Object.assign(new Error('not found'), { status: 404 });
+    }
+  };
   const admin=new LocalAdmin(repository,site,{store,githubFactory:env=>{github.env=env;return github;}});
   await admin.connect('github_pat_testonly');
   return{admin,store,indexedDB,files,writes,github};
@@ -22,7 +41,8 @@ test('local draft, preview, backup and publish preserve the live source until pu
   const {admin,store,files,writes}=await fixture();
   const original=files.get('info.html').source;
   const data=await admin.request('/api/page?page=info.html');
-  const field=data.fields.find(f=>f.value.includes('디자인 스튜디오'));
+  const field = data.fields.find(f => f.rich && f.label === 'info section body kr');
+  assert.ok(field);
   const saved=await admin.request('/api/draft?page=info.html',{method:'POST',body:{...data,changes:{[field.id]:'새 문구'}}});
   assert.equal(files.get('info.html').source,original);assert.equal(writes.length,0);
   const rendered=await admin.request('/api/preview?page=info.html',{method:'POST',body:{...saved,changes:{}}});
@@ -30,7 +50,11 @@ test('local draft, preview, backup and publish preserve the live source until pu
   const backup=await admin.request('/api/backup?page=info.html',{method:'POST',body:{...saved,changes:{}}});
   assert.ok(backup.source.includes('새 문구'));assert.ok(!JSON.stringify(backup).includes('github_pat_'));
   await admin.request('/api/publish?page=info.html',{method:'POST',body:saved});
-  assert.equal(writes.length,1);assert.equal(await store.get('drafts','info.html'),null);
+  assert.equal(writes.length, 1);
+  assert.ok(writes[0].source.includes('새 문구'));
+  assert.ok(writes[0].source.includes(`href="/${publishedPdf}"`));
+  assert.deepEqual(writes[0].assets, []);
+  assert.equal(await store.get('drafts', 'info.html'), null);
 });
 test('drafts survive a new browser-store connection; credentials do not persist',async()=>{
   const {admin,store,indexedDB,github}=await fixture();
