@@ -906,5 +906,69 @@
   "74d9a8c0-d6d1-549c-bf6f-20285f8c5089.mp4": {
     "label": "29cm_brand-popup_21.mp4",
     "originalSize": 361065
+  },
+  "e8752c54-2031-511f-a2e4-e3d21f6583c4.webp": {
+    "label": "29cm_gift-curation_thumb-hq.png",
+    "originalSize": 58461
+  },
+  "84765074-f495-56b5-9dc0-93c08fe48fe0.webp": {
+    "label": "29cm_style-onboarding_thumb-hq.png",
+    "originalSize": 199485
+  },
+  "8d8b1e66-5f6d-5db8-b4b8-a2e506875dea.jpg": {
+    "label": "29cm_list_thumb-hq.jpg",
+    "originalSize": 91735
+  },
+  "49dfb28f-167a-5a2a-9986-806519f6802b.jpg": {
+    "label": "29cm_like_thumb-hq.jpg",
+    "originalSize": 58981
+  },
+  "3a8f2e99-f217-51e0-a4a3-4ae91a293f23.jpg": {
+    "label": "29cm_home_thumb-hq.jpg",
+    "originalSize": 94340
+  },
+  "5bcf9a40-92e4-5c20-8b3c-741a3bb9a005.webp": {
+    "label": "coinone_swap_thumb-hq.jpg",
+    "originalSize": 111510
+  },
+  "89ec9fa2-d368-5b92-a58b-7c3b1db92a1f.webp": {
+    "label": "coinone_home_thumb-hq.jpg",
+    "originalSize": 258286
+  },
+  "2b1f5689-0265-5e5a-9199-f7960a33f9d6.webp": {
+    "label": "29cm_sns_thumb-hq.jpg",
+    "originalSize": 185326
+  },
+  "62448bf2-c1aa-5b9e-8bff-c0a55f32eb41.jpg": {
+    "label": "ep_thumb-hq.jpg",
+    "originalSize": 186241
+  },
+  "193d7973-a9f7-504e-9fef-f433e3f5939f.webp": {
+    "label": "marinahill_thumb-hq.jpg",
+    "originalSize": 24563
+  },
+  "4678e768-f470-5bfb-a58f-1f8f7e9c1f39.webp": {
+    "label": "postgraduate_thumb-hq.jpg",
+    "originalSize": 3715821
+  },
+  "417147ac-53a2-5481-8b98-69b159e0ff9c.webp": {
+    "label": "pixelated_thumb-hq.jpg",
+    "originalSize": 378263
+  },
+  "4c9cb014-e4df-58cd-80c4-8eb0090067ed.webp": {
+    "label": "dp_thumbi-hq.jpg",
+    "originalSize": 779652
+  },
+  "64835740-fd96-546f-a813-026c280229ec.webp": {
+    "label": "desigene_thumb-hq.jpg",
+    "originalSize": 520293
+  },
+  "3e5daea5-3ce5-58fc-afcd-927c6c0c28ae.webp": {
+    "label": "compromuse_thumb-hq.gif",
+    "originalSize": 8568804
+  },
+  "892ca2ea-0eb4-5a02-afee-1f3bb2e6e6c8.webp": {
+    "label": "rounded-title_thumb-hq.jpg",
+    "originalSize": 138376
   }
 }
