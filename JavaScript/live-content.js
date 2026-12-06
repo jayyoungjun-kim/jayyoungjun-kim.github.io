@@ -17,8 +17,10 @@
     lastHTML=next.innerHTML;
     for(const n of next.querySelectorAll('script,noscript'))n.remove();
     for(const n of next.querySelectorAll('*'))for(const attr of [...n.attributes]){
+     const pictureAsset=attr.name==='srcset'&&n.tagName==='SOURCE'&&n.parentElement?.tagName==='PICTURE'&&
+      /^\/assets\/uploads\/[a-f0-9-]{36}\.(webp|jpg)$/.test(attr.value);
      if(attr.name.startsWith('on'))n.removeAttribute(attr.name);
-     else if(['src','poster','href'].includes(attr.name)){
+     else if(pictureAsset||['src','poster','href'].includes(attr.name)){
       const target=new URL(attr.value,location.origin+'/');
       if(target.origin===location.origin&&/^\/assets\/uploads\//.test(target.pathname))n.setAttribute(attr.name,file(target.pathname.slice(1),revision));
       else if(['javascript:','data:'].includes(target.protocol))n.removeAttribute(attr.name);
