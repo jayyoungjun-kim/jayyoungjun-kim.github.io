@@ -2,12 +2,16 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
 const root = resolve(new URL('..', import.meta.url).pathname);
-const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.json':'application/json' };
+const mime = {
+  '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.json':'application/json',
+  '.png':'image/png', '.jpg':'image/jpeg', '.gif':'image/gif', '.webp':'image/webp'
+};
 createServer(async (req,res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     const file = resolve(root, '.' + (path.endsWith('/') ? path + 'index.html' : path));
-    if (!file.startsWith(root+'/') || /(^|\/)\./.test(path) || !(/\.(html|css|js|gltf)$/.test(file)) ||
+    const isPortfolioImage = /^\/assets\/uploads\/[a-f0-9-]{36}\.(png|jpg|gif|webp)$/.test(path);
+    if (!file.startsWith(root+'/') || /(^|\/)\./.test(path) || !(/\.(html|css|js|gltf)$/.test(file) || isPortfolioImage) ||
       path.startsWith('/server/') || path.startsWith('/lib/') || path.startsWith('/node_modules/') || path.startsWith('/scripts/') || path.startsWith('/tests/')) {
       res.writeHead(404).end(); return;
     }
