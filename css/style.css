@@ -515,6 +515,20 @@
   display: inline-block;
 }
 
+.info-section.info-link-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+@media only screen and (min-width: 1024px) {
+  .info-section.info-link-list {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 24px;
+  }
+}
+
 /* info > section > public activity */
 
 .info-section-date-first,
