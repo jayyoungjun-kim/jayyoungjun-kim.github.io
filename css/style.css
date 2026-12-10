@@ -876,6 +876,28 @@ a:hover {
   padding-left: 2px;
 }
 
+:is(.info-section-download, .info-contact .info-section-link) > a {
+  color: #000;
+}
+
+:is(.info-section-download, .info-contact .info-section-link) > a > .outbound-link {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.info-section-download, .info-contact .info-section-link) > a > .outbound-link {
+    transition: transform 180ms ease-out;
+  }
+
+  .info-section-download > a:is(:hover, :focus-visible) > .outbound-link {
+    transform: translateY(4px);
+  }
+
+  .info-contact .info-section-link > a:is(:hover, :focus-visible) > .outbound-link {
+    transform: translate(3px, -3px);
+  }
+}
+
 /* font > title */
 
 h1 {
