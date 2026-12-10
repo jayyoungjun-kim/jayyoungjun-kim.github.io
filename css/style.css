@@ -890,16 +890,26 @@ a:hover {
   padding-left: 2px;
 }
 
-:is(.info-section-download, .info-contact .info-section-link) > a {
+:is(.info-section-download, .info-contact .info-section-link, .info-section-public-title) > a {
   color: #000;
 }
 
-:is(.info-section-download, .info-contact .info-section-link) > a > .outbound-link {
+.info-section-public-title .news-title-ending {
+  white-space: nowrap;
+}
+
+:is(.info-section-download, .info-contact .info-section-link) > a > .outbound-link,
+.info-section-public-title .outbound-link {
   display: inline-block;
 }
 
+.info-section-public-title .outbound-link {
+  font-weight: 500;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  :is(.info-section-download, .info-contact .info-section-link) > a > .outbound-link {
+  :is(.info-section-download, .info-contact .info-section-link) > a > .outbound-link,
+  .info-section-public-title .outbound-link {
     transition: transform 180ms ease-out;
   }
 
@@ -907,7 +917,9 @@ a:hover {
     transform: translateY(4px);
   }
 
-  .info-contact .info-section-link > a:is(:hover, :focus-visible) > .outbound-link {
+  .info-contact .info-section-link > a:is(:hover, :focus-visible) > .outbound-link,
+  .info-section-public-title > a:is(:hover, :focus-visible) .outbound-link,
+  .info-section-public-title > a:is(:hover, :focus-visible) + .outbound-link {
     transform: translate(3px, -3px);
   }
 }
