@@ -4,6 +4,8 @@ const out='dist/site',revision=process.env.GITHUB_SHA||execFileSync('git',['rev-
 const liveScript='<script defer src="/JavaScript/live-content.js?revision='+revision+'"></script>';
 rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});
 for(const name of ['admin','assets','css','JavaScript','images','img','fonts','CNAME','robots.txt','sitemap.xml'])if(existsSync(name))cpSync(name,out+'/'+name,{recursive:true});
+const admin=out+'/admin/index.html';
+writeFileSync(admin,readFileSync(admin,'utf8').replace('src="./app.bundle.js"','src="./app.bundle.js?revision='+revision+'"'));
 for(const name of readdirSync('.').filter(n=>n.endsWith('.html'))){
  const html=readFileSync(name,'utf8').replace('</head>','<meta name="portfolio-revision" content="'+revision+'">'+liveScript+'</head>');
  writeFileSync(out+'/'+name,html);

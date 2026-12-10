@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { BrowserStore } from '../lib/storage.js';
 import { LocalAdmin } from '../lib/service.js';
 import { GitHub } from '../lib/github.js';
@@ -13,7 +13,12 @@ async function fixture() {
   const writes=[];
   const github={env:{},async connect(){return{login:'jayyoungjun-kim'};},async file(page){assert.ok(files.has(page));return structuredClone(files.get(page));},async optionalFile(page){return files.has(page)?structuredClone(files.get(page)):null;},
     async pages(){return{head:{sha:'a'.repeat(40)},pages:[...files].map(([path,f])=>({path,sha:f.sha}))};},
-    async publish(input){assert.equal(files.get(input.page)?.sha||null,input.baseSha);writes.push(input);files.set(input.page,{source:input.source,sha:'newsha'});return{sha:'f'.repeat(40)};},async request(){throw Object.assign(new Error('not found'),{status:404});}};
+    async publish(input){assert.equal(files.get(input.page)?.sha||null,input.baseSha);writes.push(input);files.set(input.page,{source:input.source,sha:'newsha'});return{sha:'f'.repeat(40)};},
+    async request(path){
+      const asset=/^\/contents\/(assets\/uploads\/[a-f0-9-]{36}\.pdf)\?ref=master$/.exec(path)?.[1];
+      if(asset&&existsSync(new URL('../'+asset,import.meta.url)))return{type:'file'};
+      throw Object.assign(new Error('not found'),{status:404});
+    }};
   const admin=new LocalAdmin(repository,site,{store,githubFactory:env=>{github.env=env;return github;}});
   await admin.connect('github_pat_testonly');
   return{admin,store,indexedDB,files,writes,github};
@@ -56,7 +61,9 @@ test('upload bytes are local, included in backups and published atomically with 
   const upload=await admin.request('/api/uploads',{method:'POST',body:file});assert.equal(writes.length,0);
   assert.equal(await (await admin.request('/api/uploads/'+upload.name)).text(),await file.text());
   let data=await admin.request('/api/page?page=info.html');const field=data.fields.find(f=>f.url&&f.value.includes('.pdf'));
-  data=await admin.request('/api/draft?page=info.html',{method:'POST',body:{...data,changes:{[field.id]:upload.url}}});
+  const pdfUrl=new URL(upload.url,site).href;
+  data=await admin.request('/api/draft?page=info.html',{method:'POST',body:{...data,changes:{[field.id]:pdfUrl}}});
+  assert.ok(data.source.includes(pdfUrl));
   const backup=await admin.request('/api/backup?page=info.html',{method:'POST',body:{...data,changes:{}}});assert.equal(backup.uploads.length,1);
   await admin.request('/api/publish?page=info.html',{method:'POST',body:data});assert.equal(writes[0].assets.length,1);
   assert.equal(new TextDecoder().decode(writes[0].assets[0].bytes),await file.text());
