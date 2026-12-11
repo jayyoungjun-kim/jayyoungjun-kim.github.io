@@ -1,6 +1,7 @@
 import {bindBlockSort} from './block-sort.js';
 import bundledSiteCSS from '../css/style.css';
 import {canvasDocument} from '../lib/canvas.js';
+import {resolvePreviewUploads} from './preview-assets.js';
 let siteCSS=bundledSiteCSS;
 export function updateCanvasStyles(css){siteCSS=css;for(const frame of document.querySelectorAll('.site-canvas')){const style=frame.shadowRoot?.querySelector('[data-site-style]');if(style)style.textContent=css.replaceAll('@media only screen and','@container canvas');}}
 let savedPage='',selectedIndex=-1,viewport='desktop',readonly=false,lastHeight=1000,cleanup;
@@ -39,9 +40,10 @@ export function renderVisualCanvas(host,ctx,renderForm,reveal){
   doc.querySelectorAll('img').forEach(img=>{img.addEventListener('load',fit);img.addEventListener('error',fit);});document.fonts?.ready.then(fit);
   bodyObserver?.disconnect();bodyObserver=new ResizeObserver(fit);bodyObserver.observe(doc.querySelector('.canvas-page'));fit();
  }
- async function draw(){if(document.body.classList.contains('block-sorting')){clearTimeout(timer);timer=setTimeout(draw,150);return;}const epoch=++generation;try{let html=canvasDocument(ctx.current.source,ctx.current.page,ctx.changes,ctx.siteOrigin,selected?.id,intro);
-  const paths=[...new Set(html.match(/\/assets\/uploads\/[a-f0-9-]{36}\.(?:png|jpg|gif|webp|pdf|mp4)/g)||[])];for(const path of paths){const url=await ctx.localImage(path);html=html.replaceAll(path,url);}
-  if(disposed||epoch!==generation)return;const parsed=new DOMParser().parseFromString(html,'text/html');
+ async function draw(){if(document.body.classList.contains('block-sorting')){clearTimeout(timer);timer=setTimeout(draw,150);return;}const epoch=++generation;try{const html=canvasDocument(ctx.current.source,ctx.current.page,ctx.changes,ctx.siteOrigin,selected?.id,intro);
+  const parsed=new DOMParser().parseFromString(html,'text/html');
+  await resolvePreviewUploads(parsed,ctx.siteOrigin,ctx.localImage);
+  if(disposed||epoch!==generation)return;
   parsed.querySelectorAll('script,iframe,object,embed,form,svg,math,template').forEach(n=>n.remove());
   for(const n of parsed.querySelectorAll('[src],[href],[poster]'))for(const key of ['src','href','poster'])if(n.hasAttribute(key)){const value=n.getAttribute(key);if(value)n.setAttribute(key,new URL(value,ctx.siteOrigin.replace(/\/$/,'')+'/').href);}
   const root=frame.shadowRoot;root.replaceChildren();

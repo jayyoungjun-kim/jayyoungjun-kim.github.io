@@ -3,7 +3,7 @@
  const path=location.pathname==='/'?'index.html':location.pathname.slice(1);
  if(!/^[a-z0-9][a-z0-9-]{0,79}\.html$/.test(path))return;
  const file=(p,r)=>API+'/live/file?path='+encodeURIComponent(p)+'&revision='+r;
- let socket,timer,wanted='',applied=document.querySelector('meta[name="portfolio-revision"]')?.content||'',lastHTML=document.querySelector('.contents')?.innerHTML||'',working=false,stopped=false;
+ let socket,retryTimer,reconnectTimer,nextRevisionCheck=0,wanted='',applied=document.querySelector('meta[name="portfolio-revision"]')?.content||'',lastHTML=document.querySelector('.contents')?.innerHTML||'',working=false,stopped=false;
  async function show(revision){
   wanted=revision;if(working||revision===applied)return;working=true;
   try{
@@ -63,17 +63,38 @@
     }
    }
    applied=revision;document.documentElement.dataset.liveRevision=revision;
-  }catch{clearTimeout(timer);timer=setTimeout(()=>show(wanted),2000);}
+  }catch{clearTimeout(retryTimer);retryTimer=setTimeout(()=>show(wanted),2000);}
   finally{working=false;if(wanted!==revision)show(wanted);}
  }
+ function receiveRevision({revision}){
+  if(!stopped&&typeof revision==='string'&&/^[a-f0-9]{40}$/.test(revision))show(revision);
+ }
+ async function checkRevision(){
+  const now=Date.now();
+  if(now<nextRevisionCheck)return;
+  nextRevisionCheck=now+30000;
+  const previous=wanted;
+  try{
+   const response=await fetch(API+'/live/revision',{cache:'no-store'});
+   if(!response.ok)return;
+   const revision=await response.json();
+   if(wanted===previous)receiveRevision(revision);
+  }catch{}
+ }
+ function reconnect(){
+  if(stopped)return;
+  clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,2000);
+ }
  function connect(){
-  if(stopped||socket?.readyState===0||socket?.readyState===1)return;
-  socket=new WebSocket(API.replace('https:','wss:')+'/live/socket');
-  socket.onmessage=e=>{try{const {revision}=JSON.parse(e.data);if(/^[a-f0-9]{40}$/.test(revision))show(revision);}catch{}};
-  socket.onclose=()=>{if(!stopped){clearTimeout(timer);timer=setTimeout(connect,2000);}};
+  if(stopped)return;
+  checkRevision();
+  if(socket?.readyState===0||socket?.readyState===1)return;
+  try{socket=new WebSocket(API.replace('https:','wss:')+'/live/socket');}catch{reconnect();return;}
+  socket.onmessage=e=>{try{receiveRevision(JSON.parse(e.data));}catch{}};
+  socket.onclose=reconnect;
   socket.onerror=()=>socket.close();
  }
- window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(timer);socket?.close();});
+ window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(retryTimer);clearTimeout(reconnectTimer);socket?.close();});
  window.addEventListener('pageshow',()=>{stopped=false;connect();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')connect();});
  connect();

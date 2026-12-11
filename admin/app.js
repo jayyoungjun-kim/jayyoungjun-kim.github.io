@@ -2,6 +2,7 @@ import {fitSidebar} from './sidebar-layout.js';
 import {startLiveSync,syncDecision} from './live-sync.js';
 import {updateCanvasStyles} from './visual-canvas.js';
 import { optimizeImage } from './image-optimizer.js';
+import { isPDFLink, resolvePreviewUploads } from './preview-assets.js';
 import { REPOSITORY, SITE_ORIGIN, GOOGLE_CLIENT_ID, API_ORIGIN } from './config.js';
 import { renderSectionEditor, revealSection } from './section-editor.js';
 import { templateNames } from '../lib/sections.js';
@@ -156,7 +157,7 @@ async function localImage(path){
 }
 function renderFields(){if(!current)return;
  renderSectionEditor($('fields'),{current,changes,pages,siteOrigin:SITE_ORIGIN,localImage,api,
-  media:id=>openMedia(id),update:updateButtons,upload:id=>{uploadField=id;const f=current.fields.find(f=>f.id===id);$('file-upload').accept=['video','source'].includes(f?.tag)&&f?.attribute!=='poster'?'video/mp4':f?.tag==='img'||f?.attribute==='poster'?'image/png,image/jpeg,image/gif,image/webp':'image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4';$('file-upload').click();},
+  media:id=>openMedia(id),update:updateButtons,upload:id=>{uploadField=id;const f=current.fields.find(f=>f.id===id);$('file-upload').accept=isPDFLink(f)?'application/pdf':['video','source'].includes(f?.tag)&&f?.attribute!=='poster'?'video/mp4':f?.tag==='img'||f?.attribute==='poster'?'image/png,image/jpeg,image/gif,image/webp':'image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4';$('file-upload').click();},
   act:performStructure,add:openAdd,openIntro:()=>run(async()=>{if(await leavePage())await openPage('JavaScript/script.js');})},activeTab);
 }
 async function performStructure(operation){await run(async()=>{
@@ -228,14 +229,11 @@ async function pollDeployment(sha, count) {
   } catch { notice('GitHub에 저장했습니다. 배포 상태는 GitHub Actions에서 확인해 주세요.'); }
 }
 $('preview').onclick = () => run(async () => {
-  let { html } = await api(`/api/preview?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: payload() });
+  const { html } = await api(`/api/preview?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: payload() });
   for (const u of objectURLs) URL.revokeObjectURL(u); objectURLs.clear(); imageCache.clear();
-  const paths = [...new Set(html.match(/\/assets\/uploads\/[a-f0-9-]{36}\.(?:png|jpg|gif|webp|pdf|mp4)/g) || [])];
-  for (const path of paths) {
-    try { const blob = await api(`/api/uploads/${path.split('/').at(-1)}`, { blob: true }); const u = URL.createObjectURL(blob); objectURLs.add(u); html = html.replaceAll(path, u); }
-    catch { /* Already published assets resolve against the live site base URL. */ }
-  }
-  $('preview-frame').srcdoc = html; $('preview-dialog').showModal();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  await resolvePreviewUploads(doc, SITE_ORIGIN, localImage);
+  $('preview-frame').srcdoc = '<!doctype html>' + doc.documentElement.outerHTML; $('preview-dialog').showModal();
 });
 $('mobile-preview').onclick = () => { const mobile = $('preview-frame').classList.toggle('mobile'); $('mobile-preview').textContent = mobile ? '전체 폭' : '모바일 폭'; };
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => $(b.dataset.close).close();
@@ -263,12 +261,14 @@ $('project-form').onsubmit = e => { e.preventDefault(); run(async () => {
 $('file-upload').onchange = () => { const file = $('file-upload').files[0]; $('file-upload').value = ''; if (!file) return;
   run(async () => {
     const field=current.fields.find(f=>f.id===uploadField);
+    if(isPDFLink(field)&&file.type!=='application/pdf')throw new Error('PDF 파일을 선택해 주세요.');
     if(['video','source'].includes(field?.tag)&&field?.attribute!=='poster'&&file.type!=='video/mp4')throw new Error('영상은 MP4 파일로 선택해 주세요.');
     if((field?.tag==='img'||field?.attribute==='poster')&&!file.type.startsWith('image/'))throw new Error('이미지 파일을 선택해 주세요.');
-    notice(file.type==='video/mp4'?'영상을 저장하고 있습니다…':'이미지 용량을 최적화하고 있습니다…');
+    notice(file.type==='application/pdf'?'PDF를 저장하고 있습니다…':file.type==='video/mp4'?'영상을 저장하고 있습니다…':'이미지 용량을 최적화하고 있습니다…');
     const optimized=await optimizeImage(file);
     const result = await api('/api/uploads', { method: 'POST', body: optimized.file });
-    changes[uploadField] = result.url; renderFields(); notice(optimized.note+' · 초안에 연결했습니다. 발행하면 GitHub에 저장됩니다.');
+    changes[uploadField] = file.type==='application/pdf' ? new URL(result.url, SITE_ORIGIN).href : result.url;
+    renderFields(); notice(optimized.note+' · 초안에 연결했습니다. 발행하면 GitHub에 저장됩니다.');
   });
 };
 let mediaItems=[],mediaTarget=null;

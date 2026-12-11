@@ -3,6 +3,7 @@ import {bindBlockSort} from './block-sort.js';
 const sortCleanups=new WeakMap();
 import {renderVisualCanvas,disposeVisualCanvas} from './visual-canvas.js';
 import {cleanRich} from '../lib/rich-text.js';
+import {isPDFLink, managedUploadPath} from './preview-assets.js';
 import { allowedTemplates, templateNames } from '../lib/sections.js';
 let pendingSelection;
 export function revealSection(id){pendingSelection=id;}
@@ -103,7 +104,21 @@ export function renderFormEditor(host,ctx,mode='content'){
    }
    const long=f.type==='text'&&value.length>65||/본문|각주|설명/.test(fieldLabel(f))&&!f.url;const input=el(long?'textarea':'input');input.id=f.id;input.value=value;if(long)input.rows=Math.min(12,Math.max(3,Math.ceil(value.length/75)));
    input.oninput=()=>{if(input.value===f.value)delete changes[f.id];else changes[f.id]=input.value;update();};wrap.append(input);
-   if(f.url&&f.tag!=='iframe'){const tools=el('div','field-tools');if(s.kind!=='projectLink')tools.append(button(['img','video','source'].includes(f.tag)?'파일 선택 · 교체':'파일 연결',()=>upload(f.id),'upload'));
+   if(f.url&&f.tag!=='iframe'){const tools=el('div','field-tools'),pdf=isPDFLink(f);
+    if(s.kind!=='projectLink')tools.append(button(pdf?'PDF 교체':['img','video','source'].includes(f.tag)?'파일 선택 · 교체':'파일 연결',()=>upload(f.id),'upload'));
+    if(pdf){
+     const open=el('a','upload','PDF 열기');open.target='_blank';open.rel='noopener noreferrer';
+     const updatePDF=async()=>{
+      open.removeAttribute('href');
+      const value=input.value;
+      if(!value||!URL.canParse(value,ctx.siteOrigin))return;
+      const url=new URL(value,ctx.siteOrigin);
+      if(!['http:','https:'].includes(url.protocol))return;
+      const path=managedUploadPath(url,ctx.siteOrigin),resolved=path?await ctx.localImage(path):url.href;
+      if(input.value===value)open.href=resolved.startsWith('blob:')?resolved+url.hash:url.href;
+     };
+     input.addEventListener('input',updatePDF);updatePDF();tools.append(open);
+    }
     if(f.tag==='a'&&['card','projectLink'].includes(s.kind)){const select=el('select');select.setAttribute('aria-label','연결할 상세 페이지');select.append(new Option('상세 페이지 선택…',''));for(const p of pages.filter(p=>p.path.endsWith('.html')&&!['index.html','about.html','info.html'].includes(p.path))){select.append(new Option(p.path.replace('.html','').replaceAll('-',' '),p.path));}select.value=value;select.onchange=()=>{if(!select.value)return;input.value=select.value;input.oninput();};tools.append(select);}
     if(['img','video','source'].includes(f.tag)||f.attribute==='poster')tools.append(button('보관함에서 선택',()=>ctx.media(f.id),'upload'));
     wrap.append(tools);
