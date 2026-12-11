@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { setImmediate } from 'node:timers/promises';
+import { runInNewContext } from 'node:vm';
 import {LiveContent,liveFile,publicPath} from '../server/live-content.js';
 import {createHandler} from '../server/worker.js';
 test('live revision is durable and broadcasts after GitHub head changes',async()=>{
@@ -33,4 +36,78 @@ test('only successful authenticated publication notifies live viewers',async()=>
  handler=createHandler({verify:async()=>({login:'owner'}),fetcher:async()=>new Response('',{status:409})});
  assert.equal((await handler(request(),env)).status,409);assert.equal(refreshes,1);
  handler=createHandler({verify:async()=>{throw Error();}});assert.equal((await handler(request(),env)).status,401);assert.equal(refreshes,1);
+});
+
+test('an open project restores identical content and ignores outdated missing responses', async () => {
+  const script = await readFile(new URL('../JavaScript/live-content.js', import.meta.url), 'utf8');
+  const mobilePath = '/assets/uploads/30d1334c-699a-54f8-b154-10ee2c15c5fd.webp';
+  const original = '<picture><source srcset="' + mobilePath + '"></picture><p>Published project</p>';
+  const revisions = ['a', 'b', 'c', 'd', 'e'].map(letter => letter.repeat(40));
+  const [initial, deleted, restored, outdated, latest] = revisions;
+  const pending = Promise.withResolvers();
+  const responses = new Map([
+    [deleted, new Response(null, { status: 404 })],
+    [restored, new Response(original)],
+    [outdated, pending.promise],
+    [latest, new Response(original)],
+  ]);
+  let missing = 0;
+  let container = makeContents(original);
+  function makeContents(innerHTML) {
+    const next = {
+      innerHTML,
+      querySelectorAll: selector => selector === '*' && innerHTML === original ? [{
+        tagName: 'SOURCE',
+        parentElement: { tagName: 'PICTURE' },
+        attributes: [{ name: 'srcset', value: mobilePath }],
+        setAttribute: (name, value) => { next[name] = value; },
+      }] : [],
+      replaceWith: replacement => { container = replacement; },
+      set textContent(text) { missing++; this.innerHTML = text; },
+    };
+    return next;
+  }
+  let socket;
+  const document = {
+    querySelector(selector) {
+      if (selector === '.contents') return container;
+      if (selector === 'meta[name="portfolio-revision"]') return { content: initial };
+      return null;
+    },
+    documentElement: { dataset: {} },
+    addEventListener() {},
+  };
+  runInNewContext(script, {
+    location: { pathname: '/project.html', origin: 'https://jayyoungjun-kim.github.io' },
+    URL,
+    window: { addEventListener() {} },
+    document,
+    WebSocket: class { constructor() { socket = this; } },
+    DOMParser: class {
+      parseFromString(html) {
+        return { title: 'Project', querySelector: () => makeContents(html), querySelectorAll: () => [] };
+      }
+    },
+    fetch: url => responses.get(new URL(url).searchParams.get('revision')),
+  });
+  function notify(revision) {
+    socket.onmessage({ data: JSON.stringify({ revision }) });
+  }
+  notify(deleted);
+  await setImmediate();
+  assert.match(container.innerHTML, /페이지를 찾을 수 없습니다/);
+  notify(restored);
+  await setImmediate();
+  assert.equal(container.innerHTML, original);
+  const mobileURL = new URL(container.srcset);
+  assert.equal(mobileURL.searchParams.get('path'), mobilePath.slice(1));
+  assert.equal(mobileURL.searchParams.get('revision'), restored);
+
+  notify(outdated);
+  notify(latest);
+  pending.resolve(new Response(null, { status: 404 }));
+  await setImmediate();
+  assert.equal(container.innerHTML, original);
+  assert.equal(missing, 1);
+  assert.equal(document.documentElement.dataset.liveRevision, latest);
 });

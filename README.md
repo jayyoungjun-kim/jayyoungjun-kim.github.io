@@ -12,7 +12,7 @@ See [setup and daily operations](docs/admin-setup.md).
 pnpm install
 pnpm test
 pnpm build
-pnpm preview  # http://127.0.0.1:8080/admin/
+pnpm preview --port 8081  # http://127.0.0.1:8081/
 ```
 
 Node.js 24 and pnpm 11 are used for development only. The generated `admin/app.bundle.js` is checked in so the existing GitHub Pages branch deployment can serve it without an application build step. CI verifies tests and bundle reproducibility. Rebuild and commit the bundle whenever admin source changes.

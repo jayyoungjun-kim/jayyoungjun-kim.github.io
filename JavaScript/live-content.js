@@ -8,24 +8,40 @@
   wanted=revision;if(working||revision===applied)return;working=true;
   try{
    const response=await fetch(file(path,revision));
-   if(response.status===404){const container=document.querySelector('.contents');if(container)container.textContent='페이지를 찾을 수 없습니다.';applied=revision;return;}
+   if(wanted!==revision)return;
+   if(response.status===404){
+    const container=document.querySelector('.contents');
+    if(container)container.textContent='페이지를 찾을 수 없습니다.';
+    lastHTML=null;
+    applied=revision;
+    return;
+   }
    if(!response.ok)throw Error();
    const doc=new DOMParser().parseFromString(await response.text(),'text/html'),next=doc.querySelector('.contents');
    if(!next)throw Error();
    if(wanted!==revision)return;
-   if(next.innerHTML!==lastHTML){
-    lastHTML=next.innerHTML;
+   const nextHTML=next.innerHTML;
+   if(nextHTML!==lastHTML){
     for(const n of next.querySelectorAll('script,noscript'))n.remove();
     for(const n of next.querySelectorAll('*'))for(const attr of [...n.attributes]){
+     const pictureAsset=attr.name==='srcset'&&n.tagName==='SOURCE'&&n.parentElement?.tagName==='PICTURE'&&
+      /^\/assets\/uploads\/[a-f0-9-]{36}\.(webp|jpg)$/.test(attr.value);
      if(attr.name.startsWith('on'))n.removeAttribute(attr.name);
-     else if(['src','poster','href'].includes(attr.name)){
+     else if(pictureAsset||['src','poster','href'].includes(attr.name)){
       const target=new URL(attr.value,location.origin+'/');
       if(target.origin===location.origin&&/^\/assets\/uploads\//.test(target.pathname))n.setAttribute(attr.name,file(target.pathname.slice(1),revision));
       else if(['javascript:','data:'].includes(target.protocol))n.removeAttribute(attr.name);
      }
     }
     const current=document.querySelector('.contents');
+    if(path==='index.html'&&current){
+     const selected=current.querySelector('input[name="project-filter"]:checked')?.value;
+     for(const filter of next.querySelectorAll('input[name="project-filter"]'))if(filter.value===selected)filter.checked=true;
+    }
     if(current)current.replaceWith(next);else{const shell=doc.querySelector('.container');if(shell)document.body.append(shell);}
+    if(path==='index.html')document.dispatchEvent(new Event('portfolio:home-updated'));
+    else if(document.querySelector('.project-container[data-project-category]'))document.dispatchEvent(new Event('portfolio:project-updated'));
+    lastHTML=nextHTML;
    }
    document.title=doc.title;
    for(const meta of doc.querySelectorAll('meta[property^="og:"],meta[name="description"]')){
@@ -36,8 +52,14 @@
    if(css){css.dataset.liveCss='';css.href=file('css/style.css',revision);}
    if(path==='index.html'){
     const r=await fetch(file('JavaScript/script.js',revision));
-    if(r.ok&&wanted===revision){const text=await r.text(),match=/const text = ('[^']*'|"(?:\\.|[^"\\])*");/.exec(text),target=document.querySelector('.main-header-title');
-     if(match&&target){const value=match[1][0]==='"'?JSON.parse(match[1]):match[1].slice(1,-1);target.replaceChildren();for(const char of value){if(/[123]/.test(char)){const sup=document.createElement('sup-main-header');sup.textContent=char;target.append(sup);}else target.append(document.createTextNode(char));}}
+    if(r.ok&&wanted===revision){
+     const match=/const text = ('[^']*'|"(?:\\.|[^"\\])*");/.exec(await r.text());
+     if(match){
+      const {homeIntroMarkup}=await import('./home-intro.js');
+      const target=document.querySelector('.main-header-title');
+      const text=match[1][0]==='"'?JSON.parse(match[1]):match[1].slice(1,-1);
+      if(target&&wanted===revision)target.innerHTML=homeIntroMarkup(text);
+     }
     }
    }
    applied=revision;document.documentElement.dataset.liveRevision=revision;

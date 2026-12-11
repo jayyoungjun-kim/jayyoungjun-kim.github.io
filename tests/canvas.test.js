@@ -15,6 +15,6 @@ test('unsaved prose edits render immediately with stable click targets and witho
 });
 test('add between blocks honors the selected gap and rejects a different parent target',()=>{
  const p='about.html',src=read(p),groups=structure(src,p).sections.filter(s=>s.kind==='aboutGroup');
- const out=changeStructure(src,p,{action:'add',template:'aboutGroup',title:'Middle',target:groups[0].id,position:'after'});assert.deepEqual(structure(out,p).sections.filter(s=>s.kind==='aboutGroup').map(s=>s.title),[groups[0].title,'Middle',groups[1].title,groups[2].title]);
+ const out=changeStructure(src,p,{action:'add',template:'aboutGroup',title:'Middle',target:groups[0].id,position:'after'});assert.deepEqual(structure(out,p).sections.filter(s=>s.kind==='aboutGroup').map(s=>s.title),[groups[0].title,'Middle',...groups.slice(1).map(s=>s.title)]);
  assert.throws(()=>changeStructure(src,p,{action:'add',template:'aboutGroup',title:'Invalid',target:structure(src,p).sections.find(s=>s.kind==='aboutItem').id}));
 });

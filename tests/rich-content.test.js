@@ -1,9 +1,25 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {inspect,applyEdits} from '../lib/content.js';import {structure,changeStructure} from '../lib/sections.js';import {cleanRich} from '../lib/rich-text.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('ABOUT exposes whole title Korean English and caption without separate footnote numbers',()=>{
- const src=read('about.html'),m=inspect(src,'about.html'),item=m.sections.find(s=>s.kind==='aboutItem');const fields=m.sections.filter(s=>s.parent===item.id).flatMap(s=>s.fieldIds).map(id=>m.fields.find(f=>f.id===id));
- assert.equal(fields.length,4);assert.ok(fields.every(f=>f.rich));assert.match(fields[1].plain,/핵심가치가 있었습니다/);assert.ok(!fields.some(f=>f.value==='1'));assert.match(fields[3].value,/<a href="https:\/\/www.facebook.com/);assert.equal(applyEdits(src,'about.html',{}),src);
+test('ABOUT exposes localized titles, body copy, and footnotes as rich fields', () => {
+  const source = read('about.html');
+  const model = inspect(source, 'about.html');
+  const item = model.sections.find(section => section.kind === 'aboutItem' && section.title === '과감하고 빠르게');
+  const fields = model.sections.filter(section => section.parent === item.id)
+    .flatMap(section => section.fieldIds)
+    .map(id => model.fields.find(field => field.id === id));
+  assert.equal(fields.length, 6);
+  assert.ok(fields.every(field => field.rich));
+  const [koreanTitle, englishTitle, koreanBody, englishBody, koreanNote, englishNote] = fields;
+  assert.equal(koreanTitle.plain, '과감하고 빠르게');
+  assert.equal(englishTitle.plain, 'Be Bold, Move Fast');
+  assert.match(koreanBody.plain, /핵심가치가 있었습니다/);
+  assert.match(englishBody.plain, /five core values, of which/);
+  assert.ok(!fields.some(field => field.value === '1'));
+  assert.match(koreanNote.value, /www\.facebook\.com/);
+  assert.match(englishNote.value, /www\.facebook\.com/);
+  assert.match(englishNote.plain, /Facebook shared its five core values/);
+  assert.equal(applyEdits(source, 'about.html', {}), source);
 });
 test('INFO retains line breaks in one field and rich edits safely publish breaks and links', () => {
   const source = '<div class="info-section-body-kr">기존 첫 줄<br>기존 둘째 줄</div>';

@@ -52,7 +52,7 @@ test('Google tracking and executable elements cannot run in preview', async () =
   const output = preview(html,'index.html','https://jayyoungjun-kim.github.io','Hello1');
   assert.ok(!output.includes('<script'));
   assert.ok(!output.includes('<noscript'));
-  assert.ok(output.includes('Hello<sup-main-header>1</sup-main-header>'));
+  assert.ok(output.includes('class="main-header-title">Hello1</div>'));
   assert.ok(output.includes('Content-Security-Policy'));
   assert.ok(output.includes('href="css/style.css"'));
   const malicious = '<html><head><meta http-equiv="refresh" content="0;url=https://evil.example"></head><body><img onerror="x" src="x"><form></form><iframe src="x"></iframe></body></html>';
@@ -67,11 +67,15 @@ test('project clone changes title and OG URL, preserving classes and layout', as
   const attrs = source => { const out=[]; const visit=n=> { for(const a of n.attrs||[]) if(['class','style'].includes(a.name))out.push(a); for(const c of n.childNodes||[])visit(c); }; visit(parse(source)); return out; };
   assert.deepEqual(attrs(cloned),attrs(html));
 });
-test('home typing intro preserves executable code and rejects HTML injection', async () => {
+test('home intro remains editable and previews the organization links', async () => {
   const js = await source(INTRO_PATH);
-  const result = applyEdits(js,INTRO_PATH,{intro:'A "quote" and 한글1'});
-  assert.equal(inspect(result,INTRO_PATH).fields[0].value,'A "quote" and 한글1');
+  const intro = 'Teaching at Phi Design School & working at Simple Complex';
+  const result = applyEdits(js, INTRO_PATH, { intro: 'A "quote" and 한글1' });
+  assert.equal(inspect(result, INTRO_PATH).fields[0].value, 'A "quote" and 한글1');
   assert.ok(result.endsWith(js.slice(inspect(js,INTRO_PATH).fields[0].end)));
+  const arrow = '&#8288;<span class="outbound-link" aria-hidden="true">↗</span>';
+  const expected = `Teaching at <a href="https://www.phi.design/programs/courses/beautiful-interface" target="_blank" rel="noopener noreferrer">Phi Design School${arrow}</a> &amp; working at <a href="https://simplecomplexstudio.com/" target="_blank" rel="noopener noreferrer">Simple Complex${arrow}</a>`;
+  assert.ok(preview(await source('index.html'), 'index.html', 'https://jayyoungjun-kim.github.io', intro).includes(expected));
   assert.throws(()=>applyEdits(js,INTRO_PATH,{intro:'<img src=x onerror=alert(1)>'}), {status:422});
 });
 test('cleared text remains editable without adding visible placeholder content',()=>{

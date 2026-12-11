@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id);
 let token = false, pages = [], current = null, changes = {}, activeTab = 'content', busy = false, uploadField;
 let pollingTimer,liveSync,lastSiteCSS='',syncEpoch=0;
 const objectURLs = new Set();
-const names = { 'index.html': 'HOME', 'about.html': 'ABOUT', 'info.html': 'INFO', 'JavaScript/script.js': '홈 타이핑 소개' };
+const names = { 'index.html': 'HOME', 'about.html': 'ABOUT', 'info.html': 'INFO', 'JavaScript/script.js': '홈 영어 소개' };
 const core = path => path in names;
 
 

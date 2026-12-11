@@ -15,6 +15,16 @@ test('home categories and cards reorder independently and transfer to a chosen p
  out=changeStructure(out,p,{action:'move',id:cats[1].id,target:cats[0].id,position:'before'});assert.equal(select(out,p,'category')[0].title,cats[1].title);
  assert.equal(select(out,p,'card').length,select(src,p,'card').length);
 });
+test('adding a home category beside the intro inserts it inside the shared project grid', () => {
+  const page = 'index.html', source = read(page);
+  const header = select(source, page, 'fixed').find(section => section.title === '첫 화면');
+  const updated = changeStructure(source, page, {
+    action: 'add', template: 'category', title: 'New category', target: header.id, position: 'after',
+  });
+  const category = select(updated, page, 'category')[0];
+  assert.equal(category.title, 'New category');
+  assert.ok(category.start > updated.indexOf('class="main-content-list home-project-grid"'));
+});
 test('about groups can be emptied, recreated and composed from ordered blocks',()=>{
  const p='about.html';let out=read(p);while(select(out,p,'aboutGroup').length)out=changeStructure(out,p,{action:'remove',id:select(out,p,'aboutGroup')[0].id});
  out=changeStructure(out,p,{action:'add',template:'aboutGroup',title:'New <section>'});assert.match(out,/New &lt;section&gt;/);
@@ -59,10 +69,20 @@ test('participant role and names move and delete together, and empty lists can b
  assert.equal(select(out,p,'detail').length,select(src,p,'detail').length);
 });
 test('previous and next links can be independently removed and restored without duplicates',()=>{
- const p='29cm-gift-curation.html';let out=read(p);
+ const p='legacy-project.html';let out=`
+  <div class="project-container">
+   <div class="project-pagination-container">
+    <div class="project-pagination">
+     <div class="project-pagination-previous"><a href="29cm-style-onboarding.html">Previous Project →</a></div>
+     <div class="project-pagination-previous-project">29CM Style Onboarding</div>
+    </div>
+   </div>
+  </div>`;
  out=changeStructure(out,p,{action:'add',parent:select(out,p,'navigation')[0].id,template:'next',title:'Next Work'});
  assert.deepEqual(select(out,p,'projectLink').map(s=>s.direction),['next','previous']);
  assert.match(out,/project-pagination-grid/);
+ const next=select(out,p,'projectLink')[0];
+ assert.equal(out.slice(next.start,next.end),'<a class="project-pagination project-pagination-next" href="index.html">Next Work</a>');
  assert.throws(()=>changeStructure(out,p,{action:'add',parent:select(out,p,'navigation')[0].id,template:'next',title:'Duplicate'}));
  assert.throws(()=>changeStructure(out,p,{action:'duplicate',id:select(out,p,'projectLink')[0].id}));
  out=changeStructure(out,p,{action:'remove',id:select(out,p,'projectLink')[0].id});
@@ -83,7 +103,15 @@ test('projects without credits or navigation can create both groups',()=>{
 
 test('news date spacing follows position after duplication, reordering and deletion',()=>{
  const p='info.html';let out=read(p);
- const check=()=>{const dates=[...out.matchAll(/class="(info-section-date(?:-first)?)"/g)].map(m=>m[1]);assert.ok(dates.length>1);assert.equal(dates[0],'info-section-date-first');assert.ok(dates.slice(1).every(c=>c==='info-section-date'));};
+ const check=()=>{
+  const items=select(out,p,'news');
+  assert.ok(items.length>1);
+  items.forEach((item,index)=>{
+   const dates=[...out.slice(item.start,item.end).matchAll(/class="(info-section-date(?:-first)?)"/g)];
+   assert.ok(dates.length);
+   assert.ok(dates.every(([,className])=>className===(index===0?'info-section-date-first':'info-section-date')));
+  });
+ };
  check();
  out=changeStructure(out,p,{action:'duplicate',id:select(out,p,'news')[0].id});check();
  let news=select(out,p,'news');out=changeStructure(out,p,{action:'move',id:news.at(-1).id,target:news[0].id,position:'before'});check();

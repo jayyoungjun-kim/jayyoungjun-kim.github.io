@@ -13,7 +13,9 @@ const names={participants:'참여자 목록',participant:'참여자',navigation:
 export function fieldLabel(f){
  if(f.attribute==='alt')return '이미지 설명';if(f.attribute==='poster')return '영상 표지 이미지';
  if(f.url)return f.type==='meta'?(f.label.includes('image')?'공유 이미지':'공유 주소'):f.tag==='a'?'연결 주소':f.tag==='iframe'?'YouTube · Vimeo 임베드 주소':['source','video'].includes(f.tag)?'영상 주소':'이미지 주소';
+ if(f.newsTitle&&f.locale)return f.locale==='en'?'제목 · English':'제목 · 한국어';
  const l=f.label;
+ if(f.locale&&/info section date/.test(l))return f.locale==='en'?'날짜 · English':'날짜 · 한국어';
  if(/stakeholder title/.test(l))return '역할';if(/stakeholder body/.test(l))return '참여자 이름';if(/pagination.*project/.test(l))return '프로젝트 표시 이름';if(/pagination/.test(l))return '이동 링크 문구';
  if(/og:title/.test(l))return '공유 제목';if(/description/.test(l))return '검색 · 공유 설명';if(/og:type/.test(l))return '콘텐츠 유형';
  if(/list title/.test(l))return '작업 제목';if(/list category/.test(l))return '작업 분류';if(/main content title/.test(l))return '카테고리 이름';
@@ -60,7 +62,7 @@ export function renderFormEditor(host,ctx,mode='content'){
  }
  visible.filter(s=>!s.parent).forEach(s=>row(s,0));
  if(mode==='content'&&current.rootKinds?.length)outline.append(button(page==='index.html'?'+ 카테고리 추가':'+ 섹션 추가',()=>ctx.add(null,current.rootKinds),'add-outline'));
- if(mode==='content'&&page==='index.html')outline.append(button('영어 타이핑 소개 편집 ↗',()=>ctx.openIntro(),'intro-shortcut'));
+ if(mode==='content'&&page==='index.html')outline.append(button('영어 소개 편집 ↗',()=>ctx.openIntro(),'intro-shortcut'));
  const inspector=el('section','section-inspector');inspector.setAttribute('aria-label','선택한 섹션 편집');host.append(outline,inspector);
  if(!selected){inspector.append(el('h2','','첫 섹션을 추가하세요'),el('p','muted','왼쪽의 추가 버튼에서 원하는 구성을 선택하세요.'));return;}
  const top=el('div','inspector-heading');const titles=el('div');titles.append(el('p','eyebrow',names[selected.kind]),el('h2','',selected.title));top.append(titles,actions(selected));inspector.append(top);
