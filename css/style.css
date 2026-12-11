@@ -743,16 +743,13 @@ button.project-tag {
 }
 
 :is(.about-section-body-list-kr, .about-section-body-list-en) ul {
+  list-style: none;
   padding-inline-start: 0;
 }
 
 :is(.about-section-body-list-kr, .about-section-body-list-en) ul > li {
   position: relative;
   padding-inline-start: 14px;
-}
-
-:is(.about-section-body-list-kr, .about-section-body-list-en) ul > li::marker {
-  content: "";
 }
 
 :is(.about-section-body-list-kr, .about-section-body-list-en) ul > li::before {
