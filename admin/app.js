@@ -8,6 +8,8 @@ import { renderSectionEditor, revealSection } from './section-editor.js';
 import { templateNames } from '../lib/sections.js';
 import { GoogleAdmin } from '../lib/google-service.js';
 import { renderProjectList, renderProjectSettings, statuses } from './projects.js';
+import { INTRO_PATH } from '../lib/content.js';
+import { renderHomeIntroEditor } from './home-intro-editor.js';
 import { mountPortfolioPreview } from './portfolio-preview.js';
 import { disposeVisualCanvas, renderVisualCanvas } from './visual-canvas.js';
 const localPreview = __LOCAL_ADMIN_PREVIEW__;
@@ -19,8 +21,9 @@ let token = false, pages = [], current = null, changes = {}, activeTab = 'conten
 let catalog = null, projectChanges = {}, projectUpload;
 let pollingTimer,liveSync,lastSiteCSS='',syncEpoch=0,previewController,previewSequence=0;
 const objectURLs = new Set();
-const names = { 'index.html': 'HOME', 'about.html': 'ABOUT', 'info.html': 'INFO', 'JavaScript/script.js': '홈 영어 소개' };
+const names = { 'index.html': 'HOME', 'about.html': 'ABOUT', 'info.html': 'INFO', [INTRO_PATH]: '홈 영어 소개' };
 const core = path => path in names;
+const homeTab = page => page==='index.html'||page===INTRO_PATH;
 
 
 function notice(message, error = false) { $('notice').textContent = message; $('notice').className = error ? 'error' : ''; }
@@ -38,7 +41,7 @@ function updateButtons() {
   const reviewingPage = reviewingPublished();
   $('preview').disabled = disabled || reviewingPage;
   $('export-draft').disabled = disabled;
-  $('undo-structure').hidden=activeTab==='project'||reviewingPage;
+  $('undo-structure').hidden=activeTab==='project'||activeTab==='intro'||reviewingPage;
   $('undo-structure').disabled=disabled||!current?.undoAvailable;
   $('save').disabled=disabled||reviewingPage||!dirty();
   $('publish').hidden = localPreview;
@@ -151,7 +154,7 @@ async function syncRemote(){
     }
   }
   const decision=current?.project?'none':syncDecision(current,changes,result.pages);
-  const introChanged=pages.find(p=>p.path==='JavaScript/script.js')?.sha!==result.pages.find(p=>p.path==='JavaScript/script.js')?.sha;
+  const introChanged=pages.find(p=>p.path===INTRO_PATH)?.sha!==result.pages.find(p=>p.path===INTRO_PATH)?.sha;
   const publishedSha=result.pages.find(page=>page.path===current?.page)?.sha;
   const refreshReview=current&&!current.project&&current.revision&&!dirty()&&publishedSha&&
     (current.published?.baseSha??current.baseSha)!==publishedSha;
@@ -168,8 +171,7 @@ async function syncRemote(){
    const latest=await api('/api/page?page='+encodeURIComponent(path));
    // The user may have started typing or switched pages during the request.
    if(!token||busy||epoch!==syncEpoch||current!==selected||dirty()||current?.revision||document.body.classList.contains('block-sorting')||document.querySelector('dialog[open]'))return;
-   current=latest;changes={};$('page-title').textContent=names[path]||current.title.replace(' — Jay Youngjun Kim','');$('page-path').textContent=path;
-   showConflict();renderFields();updateButtons();
+   showPageData(latest,path===selected.page?activeTab:undefined);
    $('sync-status').textContent='최신 변경을 반영했습니다 · '+new Date().toLocaleTimeString('ko-KR');
   }else{
    if(current?.conflict&&!current.project){current.conflict=false;$('conflict').hidden=true;updateButtons();}
@@ -195,11 +197,13 @@ function renderPages() {
   $('pages').replaceChildren();
   $('projects-nav').classList.toggle('active',!current||!!current.project);
   for (const [path,name] of Object.entries(names)) {
+    if(path===INTRO_PATH)continue;
     const page=pages.find(row=>row.path===path);
     if(!page)continue;
-    const b = document.createElement('button'); b.className = current?.page === path ? 'active' : '';
+    const active=current?.page===path||path==='index.html'&&current?.page===INTRO_PATH;
+    const b = document.createElement('button'); b.className = active?'active':'';
     b.textContent = name;
-    if (page.draft) { const dot = document.createElement('span'); dot.className = 'draft-dot'; dot.textContent = '초안'; b.append(dot); }
+    if (page.draft||path==='index.html'&&pages.some(row=>row.path===INTRO_PATH&&row.draft)) { const dot = document.createElement('span'); dot.className = 'draft-dot'; dot.textContent = '초안'; b.append(dot); }
     b.onclick = () => run(async () => { if (await leavePage()) await openPage(path); }); $('pages').append(b);
   }
 }
@@ -242,13 +246,21 @@ function selectTab(tab) {
   for(const button of $('tabs').children)button.setAttribute('aria-selected',String(button.dataset.tab===tab));
   renderFields();updateButtons();
 }
-function showPageData(data,tab=data.project?'project':'content') {
+function switchTab(tab) {
+  if(tab===activeTab)return;
+  if(tab==='intro'||current.page===INTRO_PATH){
+    run(async()=>{if(await leavePage())await openPage(tab==='intro'?INTRO_PATH:'index.html',tab);});
+  }else selectTab(tab);
+}
+function showPageData(data,tab=data.page===INTRO_PATH?'intro':data.project?'project':'content') {
   current=data; changes={}; projectChanges={}; $('field-search').value='';
-  $('page-title').textContent = names[data.page] || data.published?.title.replace(' — Jay Youngjun Kim','') || data.project?.title || current.title.replace(' — Jay Youngjun Kim', '');
-  $('page-path').textContent = data.page;
+  const path=data.page===INTRO_PATH?'index.html':data.page;
+  $('page-title').textContent = names[path] || data.published?.title.replace(' — Jay Youngjun Kim','') || data.project?.title || current.title.replace(' — Jay Youngjun Kim', '');
+  $('page-path').textContent = path;
   showConflict();
   $('project-dashboard').hidden=true;$('page-editor').hidden=false;$('project-back').hidden=!data.project;
   $('tabs').querySelector('[data-tab="project"]').hidden=!data.project;
+  $('tabs').querySelector('[data-tab="intro"]').hidden=!homeTab(data.page);
   renderPages();selectTab(tab);
 }
 function showConflict() {
@@ -268,15 +280,24 @@ async function localImage(path){
  try{const blob=await api('/api/uploads/'+address.pathname.split('/').pop());const url=URL.createObjectURL(blob);objectURLs.add(url);imageCache.set(path,url);return url;}catch{return address.href;}
 }
 function renderFields(){if(!current)return;
- $('editor-controls').hidden=reviewingPublished();
- if(reviewingPublished()){
+ $('editor-controls').hidden=reviewingPublished()&&!homeTab(current.page);
+ if(current.page===INTRO_PATH&&(current.published||!reviewingPublished())){
+  disposeVisualCanvas();
+  $('field-search-label').hidden=true;
   $('fields').hidden=false;
   $('project-settings').hidden=true;
-  if(!current.published||current.page==='JavaScript/script.js'){
+  renderHomeIntroEditor($('fields'),(current.published??current).fields,changes,updateButtons,reviewingPublished());
+  return;
+ }
+ if(reviewingPublished()){
+  $('fields').hidden=false;
+  $('field-search-label').hidden=true;
+  $('project-settings').hidden=true;
+  if(!current.published){
    disposeVisualCanvas();
    const text=document.createElement('p');
    text.className='section-inspector';
-   text.textContent=current.published?.fields[0].value||'표시할 공개본이 없습니다.';
+   text.textContent='표시할 공개본이 없습니다.';
    $('fields').className='fields';
    $('fields').replaceChildren(text);
   }else{
@@ -296,7 +317,7 @@ function renderFields(){if(!current)return;
  }
  renderSectionEditor($('fields'),{current,changes,pages,siteOrigin,localImage,api,loadHome:loadPreviewHome,
   media:id=>openMedia(id),update:updateButtons,upload:id=>{projectUpload=null;uploadField=id;const f=current.fields.find(f=>f.id===id);$('file-upload').accept=isPDFLink(f)?'application/pdf':(['video','source'].includes(f?.tag)&&!['poster','srcset'].includes(f?.attribute))?'video/mp4':f?.tag==='img'||['poster','srcset'].includes(f?.attribute)?'image/png,image/jpeg,image/gif,image/webp':'image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4';$('file-upload').click();},
-  act:performStructure,add:openAdd,openIntro:()=>run(async()=>{if(await leavePage())await openPage('JavaScript/script.js');})},activeTab);
+  act:performStructure,add:openAdd,openIntro:()=>switchTab('intro')},activeTab);
 }
 async function performStructure(operation){await run(async()=>{
  const section=current.sections.find(s=>s.id===operation.id);
@@ -342,12 +363,12 @@ $('logout').onclick = async () => {
   for (const u of objectURLs) URL.revokeObjectURL(u); objectURLs.clear(); showLogin(); notice('로그아웃했습니다.');
 };
 $('field-search').oninput = renderFields;
-$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if(b)selectTab(b.dataset.tab); };
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if(b)switchTab(b.dataset.tab); };
 $('save').onclick = () => run(async () => { await save(); notice('초안을 저장했습니다. 홈페이지에는 아직 반영되지 않았습니다.'); });
 $('publish').onclick = () => run(async () => {
   const project=projectValue();
   const message=project?`${project.title} · ${statuses[project.status].label}\n${statuses[project.status].description}`:
-    `${current.page}의 초안을 공개 홈페이지에 반영할까요? 변경사항과 업로드 파일은 공개 GitHub 저장소에 기록됩니다.`;
+    `${current.page===INTRO_PATH?'HOME 영어 소개':current.page}의 초안을 공개 홈페이지에 반영할까요? 변경사항과 업로드 파일은 공개 GitHub 저장소에 기록됩니다.`;
   if (!await confirmAction('홈페이지에 반영',message,'반영')) return;
   if (dirty() || !current.revision) await save();
   const result = await api(`/api/publish?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: { revision: current.revision, draftId: current.draftId } });
@@ -387,7 +408,7 @@ $('preview').onclick = () => run(async () => {
   previewController?.abort();
   previewController = new AbortController();
   const { signal } = previewController;
-  const frame=$('preview-frame'), page=current.page, sequence=String(++previewSequence);
+  const frame=$('preview-frame'), page=current.page===INTRO_PATH?'index.html':current.page, sequence=String(++previewSequence);
   doc.documentElement.dataset.adminPreviewPage=page;
   doc.documentElement.dataset.adminPreviewSequence=sequence;
   frame.addEventListener('load', function mount() {
@@ -494,7 +515,7 @@ $('media-files').onchange=()=>{const files=[...$('media-files').files];$('media-
  });
 };
 $('history').onclick = () => window.open('https://github.com/jayyoungjun-kim/jayyoungjun-kim.github.io/commits/master/', '_blank', 'noopener');
-$('remote-preview').onclick = () => window.open(`https://jayyoungjun-kim.github.io/${current.page === 'JavaScript/script.js' ? 'index.html' : current.page}`, '_blank', 'noopener');
+$('remote-preview').onclick = () => window.open(`https://jayyoungjun-kim.github.io/${current.page === INTRO_PATH ? 'index.html' : current.page}`, '_blank', 'noopener');
 $('export-draft').onclick = () => run(async () => {
   const content = await api(`/api/backup?page=${encodeURIComponent(current.page)}`, {method:'POST',body:payload()});
   const url = URL.createObjectURL(new Blob([JSON.stringify(content,null,2)], { type: 'application/json' }));

@@ -1,6 +1,7 @@
 import {bindBlockSort} from './block-sort.js';
 import bundledSiteCSS from '../css/style.css';
 import {canvasDocument} from '../lib/canvas.js';
+import {readHomeIntro} from '../JavaScript/home-intro.js';
 import {applyEdits,preview} from '../lib/content.js';
 import {resolvePreviewUploads} from './preview-assets.js';
 import {mountPortfolioPreview} from './portfolio-preview.js';
@@ -40,7 +41,7 @@ export function renderVisualCanvas(host,ctx,renderForm,reveal){
  const panel=el('aside','canvas-inspector');panel.setAttribute('aria-label','블록 내용 편집');const panelHead=el('div','canvas-panel-heading');panelHead.append(el('strong','','블록 편집'),hide);const form=el('div');panel.append(panelHead,form);host.append(area,panel);
  function syncButtons(){desktop.setAttribute('aria-pressed',String(viewport==='desktop'));mobile.setAttribute('aria-pressed',String(viewport==='mobile'));view.setAttribute('aria-pressed',String(readonly));view.textContent=readonly?'블록 편집으로':'화면만 보기';}
  function fit(){if(disposed)return;const width=Math.max(280,stage.clientWidth),design=viewport==='mobile'?390:Math.max(1440,width),scale=Math.min(1,width/design);frame.style.width=design+'px';frame.style.transform=`scale(${scale})`;const doc=frame.shadowRoot;const body=doc?.querySelector('.canvas-page');if(body){const height=Math.max(body.scrollHeight,300);lastHeight=height;}stage.style.height=lastHeight*scale+'px';}
- function select(id){let s=all.find(x=>x.id===id);if(s?.kind==='part')s=all.find(x=>x.id===s.parent);if(!s)return;selected=s;selectedIndex=all.indexOf(s);openForm();highlight();}
+ function select(id){let s=all.find(x=>x.id===id);if(ctx.current.page==='index.html'&&s?.kind==='fixed'&&s.title==='첫 화면'){ctx.openIntro();return;}if(s?.kind==='part')s=all.find(x=>x.id===s.parent);if(!s)return;selected=s;selectedIndex=all.indexOf(s);openForm();highlight();}
  function highlight(){const doc=frame.shadowRoot;if(!doc)return;let root=selected;while(root?.parent)root=all.find(x=>x.id===root.parent);doc.querySelectorAll('[data-cms-block]').forEach(n=>n.classList.toggle('cms-selected',n.dataset.cmsBlock===root?.id));
   doc.querySelectorAll('.home-project-grid [data-editor-section]').forEach(n=>n.classList.toggle('cms-selected',n.dataset.editorSection===selected?.id));}
  function openForm(){const editingSelection=selected&&!readonly&&!locked;panel.hidden=!editingSelection;host.classList.toggle('with-inspector',!!editingSelection);if(!editingSelection){fit();return;}reveal(selected.id);renderForm(form,{...ctx,update:()=>{ctx.update();clearTimeout(timer);timer=setTimeout(draw,350);}},'content');fit();}
@@ -84,7 +85,7 @@ export function renderVisualCanvas(host,ctx,renderForm,reveal){
   const shell=el('div','canvas-viewport'),body=el('div','canvas-page');while(parsed.body.firstChild)body.append(parsed.body.firstChild);shell.append(body);root.append(siteStyle,style,shell);for(const link of parsed.querySelectorAll('head link[rel="stylesheet"]'))if(!link.href.endsWith('/css/style.css')){link.onload=fit;root.prepend(link);}
   bind();
  }catch(e){note.hidden=false;note.textContent='화면 반영을 기다리는 중: '+e.message;}}
- if(ctx.current.page==='index.html'&&ctx.api)ctx.api('/api/page?page=JavaScript/script.js'+(locked?'&published=1':'')).then(data=>{if(!disposed){intro=data.fields[0].value;draw();}}).catch(()=>{});
+ if(ctx.current.page==='index.html'&&ctx.api)ctx.api('/api/page?page=JavaScript/script.js'+(locked?'&published=1':'')).then(data=>{if(!disposed){intro=readHomeIntro((data.published??data).source);draw();}}).catch(()=>{});
  observer=new ResizeObserver(fit);observer.observe(stage);syncButtons();openForm();draw();
  cleanup=()=>{sortCleanup?.();disposed=true;events?.abort();clearTimeout(timer);observer?.disconnect();bodyObserver?.disconnect();};
 }

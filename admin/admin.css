@@ -117,3 +117,7 @@ body{background:#f7f8fa;color:#20242b;font-family:Arial,'Apple SD Gothic Neo','M
  .project-stats{gap:clamp(12px,5vw,30px)}
  .project-panel{padding:18px}
 }
+
+.home-intro-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,380px);gap:24px;align-items:start}
+.home-intro-editor textarea{min-height:180px}
+@media(max-width:940px){.home-intro-editor{grid-template-columns:minmax(0,1fr);gap:0}}

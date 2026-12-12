@@ -255,3 +255,22 @@ test('previous revisions of INFO and project details have a separate latest prev
     assert.equal((await store.get('drafts',path)).source,source);
   }
 });
+
+test('the intro editor previews link edits as part of HOME and publishes them with its existing draft',async()=>{
+  const {admin,files,writes}=await fixture();
+  const page='JavaScript/script.js';
+  const data=await admin.request('/api/page?page='+page);
+  const next='https://example.com/updated-studio';
+  const changes={'intro-simple-complex':next};
+  const preview=await admin.request('/api/preview?page='+page,{method:'POST',body:{...data,changes}});
+  assert.match(preview.html,/home-project-grid/);
+  assert.ok(preview.html.includes('href="'+next+'"'));
+  assert.ok(!files.get(page).source.includes(next));
+  const saved=await admin.request('/api/draft?page='+page,{method:'POST',body:{...data,changes}});
+  const home=await admin.request('/api/page?page=index.html');
+  const homePreview=await admin.request('/api/preview?page=index.html',{method:'POST',body:home});
+  assert.ok(homePreview.html.includes('href="'+next+'"'));
+  await admin.request('/api/publish?page='+page,{method:'POST',body:saved});
+  assert.equal(writes[0].page,page);
+  assert.ok(writes[0].source.includes(next));
+});

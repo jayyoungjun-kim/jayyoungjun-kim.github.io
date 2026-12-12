@@ -53,13 +53,9 @@
    if(path==='index.html'){
     const r=await fetch(file('JavaScript/script.js',revision));
     if(r.ok&&wanted===revision){
-     const match=/const text = ('[^']*'|"(?:\\.|[^"\\])*");/.exec(await r.text());
-     if(match){
-      const {homeIntroMarkup}=await import('./home-intro.js');
-      const target=document.querySelector('.main-header-title');
-      const text=match[1][0]==='"'?JSON.parse(match[1]):match[1].slice(1,-1);
-      if(target&&wanted===revision)target.innerHTML=homeIntroMarkup(text);
-     }
+     const { homeIntroMarkup,readHomeIntro }=await import('./home-intro.js?links=1');
+     const intro=readHomeIntro(await r.text()),target=document.querySelector('.main-header-title');
+     if(intro&&target&&wanted===revision)target.innerHTML=homeIntroMarkup(intro.text,intro.links);
     }
    }
    applied=revision;document.documentElement.dataset.liveRevision=revision;

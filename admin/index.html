@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://accounts.google.com/gsi/ https://jay-portfolio-admin-auth.jay-portfolio-content-admin.workers.dev 'self'; style-src 'self' 'unsafe-inline' https:; img-src https: data: blob:; font-src https:; media-src https: blob:; frame-src 'self' blob: https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self' https://jayyoungjun-kim.github.io; form-action 'none'">
   <title>콘텐츠 관리 — Jay Youngjun Kim</title>
-  <link rel="stylesheet" href="./admin.css?v=668c73d41147">
+  <link rel="stylesheet" href="./admin.css?v=ba09d20a1962">
 </head>
 <body>
   <header class="topbar"><a class="brand" href="./">J<span>콘텐츠 관리</span></a><div class="top-actions"><a href="../index.html" target="_blank" rel="noopener">홈페이지 ↗</a><span id="account"></span><button id="logout" hidden>로그아웃</button></div></header>
@@ -38,7 +38,7 @@
       <button id="project-back" class="project-back" hidden>← 프로젝트 목록</button>
       <div class="editor-heading"><div><p id="page-path" class="eyebrow">페이지를 선택하세요</p><h1 id="page-title">콘텐츠 편집</h1><p id="draft-status" class="muted"></p></div><div class="actions"><button id="undo-structure" disabled title="최근 구성 변경 10단계까지 되돌리기">구성 되돌리기</button><button id="preview" disabled>미리보기</button><button id="save" disabled>임시저장</button><button id="publish" class="primary" disabled>사이트에 반영 ↗</button></div></div>
       <div id="conflict" class="warning" hidden><p id="conflict-message"></p><div><button id="remote-preview">최신 원본 보기 ↗</button></div></div>
-      <div id="sync-strip" class="sync-strip"><span id="sync-status" role="status">로그인 후 자동 동기화</span><button id="sync-now">지금 동기화</button></div><div id="editor-controls" class="editor-controls"><div id="tabs" class="tabs" role="tablist" aria-label="편집 화면"><button role="tab" aria-selected="false" data-tab="project" hidden>프로젝트 정보</button><button role="tab" aria-selected="true" data-tab="content">화면 편집</button><button role="tab" aria-selected="false" data-tab="settings">페이지 설정</button></div><label id="field-search-label" class="field-search-label"><span class="sr-only">내용 검색</span><input id="field-search" type="search" placeholder="내용 검색"></label></div>
+      <div id="sync-strip" class="sync-strip"><span id="sync-status" role="status">로그인 후 자동 동기화</span><button id="sync-now">지금 동기화</button></div><div id="editor-controls" class="editor-controls"><div id="tabs" class="tabs" role="tablist" aria-label="편집 화면"><button role="tab" aria-selected="false" data-tab="project" hidden>프로젝트 정보</button><button role="tab" aria-selected="true" data-tab="content">화면 편집</button><button role="tab" aria-selected="false" data-tab="intro" hidden>영어 소개</button><button role="tab" aria-selected="false" data-tab="settings">페이지 설정</button></div><label id="field-search-label" class="field-search-label"><span class="sr-only">내용 검색</span><input id="field-search" type="search" placeholder="내용 검색"></label></div>
       <div id="project-settings" hidden></div>
       <div id="fields" class="fields"><p class="empty">왼쪽에서 편집할 페이지를 선택하세요.</p></div>
       <div class="editor-footer"><span>초안은 이 브라우저에 저장됩니다. 발행 전에는 홈페이지가 바뀌지 않습니다.</span><div><button id="export-draft" disabled>초안 백업</button><button id="discard" disabled>초안 버리기</button><button id="delete-project" class="danger" hidden>프로젝트 삭제</button></div></div>
@@ -52,6 +52,6 @@
   <dialog id="media-dialog"><div class="dialog-heading"><div><h2>이미지 · 영상 보관함</h2><p>업로드한 이미지와 영상을 찾아 재사용하세요. 보관함에서 업로드하면 GitHub에 바로 저장됩니다.</p></div><button data-close="media-dialog">닫기</button></div><div class="media-controls"><input id="media-search" type="search" placeholder="파일 이름으로 검색" aria-label="미디어 검색"><select id="media-kind" aria-label="파일 종류"><option value="all">전체</option><option value="image">이미지</option><option value="video">영상</option></select><button id="media-upload" class="primary">+ 이미지 · 영상 업로드</button></div><p class="muted">영상은 MP4 · 파일당 8MB까지 업로드할 수 있습니다. 영상은 원본 화질과 소리를 유지합니다.</p><p id="media-status" role="status"></p><div id="media-grid" class="media-grid"></div></dialog>
   <input id="media-files" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4" multiple hidden>
   <input id="file-upload"  type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4" hidden>
-  <script defer src="./app.bundle.js?v=c965a9d69b1f"></script>
+  <script defer src="./app.bundle.js?v=6f4a67f85e66"></script>
 </body>
 </html>

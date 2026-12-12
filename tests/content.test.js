@@ -86,3 +86,22 @@ test('cleared text remains editable without adding visible placeholder content',
   assert.equal(empty.value,'');
   assert.equal(applyEdits(cleared,'x.html',{[empty.id]:'Title'}),html);
 });
+
+test('HOME intro URLs are editable and can be cleared in older text-only drafts', async () => {
+  const current = await source(INTRO_PATH);
+  const older = current.replace(/^const introLinks = .*;\n/m, '').replace('homeIntroMarkup(text, introLinks)','homeIntroMarkup(text)');
+  const edited = applyEdits(older, INTRO_PATH, {
+    'intro-simple-complex': 'https://example.com/studio?a=1&b=2',
+    'intro-phi-design-school': '',
+  });
+  assert.match(edited, /homeIntroMarkup\(text, introLinks\)/);
+  const fields = inspect(edited, INTRO_PATH).fields;
+  assert.equal(fields.find(f => f.id==='intro-simple-complex').value,'https://example.com/studio?a=1&b=2');
+  const html = preview(edited, INTRO_PATH, 'https://jayyoungjun-kim.github.io');
+  assert.match(html, /href="https:\/\/example.com\/studio\?a=1&amp;b=2"/);
+  assert.match(html, /Phi Design School/);
+  assert.doesNotMatch(html, /href="[^"]*phi\.design/);
+  for(const invalid of ['javascript:alert(1)','//example.com','https://user@example.com','https://exa mple.com']) {
+    assert.throws(()=>applyEdits(edited,INTRO_PATH,{'intro-simple-complex':invalid}),{status:422});
+  }
+});
