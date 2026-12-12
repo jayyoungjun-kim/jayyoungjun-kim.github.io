@@ -67,8 +67,13 @@ test('project clone changes title and OG URL, preserving classes and layout', as
   const attrs = source => { const out=[]; const visit=n=> { for(const a of n.attrs||[]) if(['class','style'].includes(a.name))out.push(a); for(const c of n.childNodes||[])visit(c); }; visit(parse(source)); return out; };
   assert.deepEqual(attrs(cloned),attrs(html));
 });
+function legacyIntro(source) {
+  return source.replace(/^const text = .*;$/m,"const text = 'Teaching at Phi Design School and working at Simple Complex.';")
+    .replace(/^const introLinks = .*;\n/m,'')
+    .replace('homeIntroMarkup(text, introLinks)','homeIntroMarkup(text)');
+}
 test('home intro remains editable and previews the organization links', async () => {
-  const js = await source(INTRO_PATH);
+  const js = legacyIntro(await source(INTRO_PATH));
   const intro = 'Teaching at Phi Design School & working at Simple Complex';
   const result = applyEdits(js, INTRO_PATH, { intro: 'A "quote" and 한글1' });
   assert.equal(inspect(result, INTRO_PATH).fields[0].value, 'A "quote" and 한글1');
@@ -88,8 +93,7 @@ test('cleared text remains editable without adding visible placeholder content',
 });
 
 test('HOME intro supports links on selected occurrences and migrates earlier drafts', async () => {
-  const current = await source(INTRO_PATH);
-  const older = current.replace(/^const introLinks = .*;\n/m, '').replace('homeIntroMarkup(text, introLinks)','homeIntroMarkup(text)');
+  const older = legacyIntro(await source(INTRO_PATH));
   assert.equal(JSON.parse(inspect(older,INTRO_PATH).fields[1].value).length,2);
   const text='Design & Research · Design · Phi Design School';
   const start=text.lastIndexOf('Design ·');

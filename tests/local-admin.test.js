@@ -276,3 +276,36 @@ test('the intro editor previews link edits as part of HOME and publishes them wi
   assert.equal(writes[0].page,page);
   assert.ok(writes[0].source.includes(next));
 });
+
+test('adding a filled INFO News block saves both languages at the top as one draft',async()=>{
+  const {admin,files,writes}=await fixture();
+  const page='info.html';
+  const published=readFileSync(new URL('../info.html',import.meta.url),'utf8');
+  files.set(page,{sha:'info-news',source:published});
+  const data=await admin.request('/api/page?page='+page);
+  const parent=data.sections.find(s=>s.kind==='infoGroup'&&s.title==='News');
+  const prevFirst=data.sections.find(s=>s.kind==='news'&&s.parent===parent.id).title;
+  const news={
+    dateKo:'2026-12 · 현재', dateEn:'December 2026 – Present',
+    titleKo:'디자인 강연', titleEn:'Design talk',
+    bodyKo:'첫 줄\n둘째 줄 <포트폴리오>', bodyEn:'First line\nSecond line',
+    hrefKo:'https://example.com/ko', hrefEn:'https://example.com/en',
+  };
+  const operation={action:'add',template:'news',title:'',parent:parent.id,news};
+  await assert.rejects(admin.request('/api/structure?page='+page,{method:'POST',body:{...data,operation:{...operation,news:{...news,hrefKo:'javascript:alert(1)'}}}}),{status:422});
+  const draft=await admin.request('/api/structure?page='+page,{method:'POST',body:{...data,operation}});
+  const entries=draft.sections.filter(s=>s.kind==='news');
+  assert.equal(entries[1].title,prevFirst);
+  const added=draft.source.slice(entries[0].start,entries[0].end);
+  assert.match(added,/info-section-date-first[^>]*>2026-12 · 현재/);
+  assert.match(added,/info-section-date-first[^>]*>December 2026 – Present/);
+  assert.match(added,/첫 줄<br>둘째 줄 &lt;포트폴리오&gt;/);
+  assert.match(added,/First line<br>Second line/);
+  assert.ok(added.includes('href="https://example.com/ko"'));
+  assert.ok(added.includes('href="https://example.com/en"'));
+  assert.ok(draft.source.slice(entries[1].start,entries[1].end).includes('class="info-section-date"'));
+  const preview=await admin.request('/api/preview?page='+page,{method:'POST',body:draft});
+  assert.ok(preview.html.includes('https://example.com/en'));
+  assert.equal(files.get(page).source,published);
+  assert.equal(writes.length,0);
+});

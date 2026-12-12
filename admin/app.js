@@ -59,10 +59,10 @@ async function run(fn) {
   $('workspace').inert = true;
   $('project-form').inert = true;
   $('logout').disabled = true;
-  const controls = [...document.querySelectorAll('#workspace button, #workspace input, #workspace textarea, #project-dialog button')];
+  const controls = [...document.querySelectorAll('#workspace button, #workspace input, #workspace textarea, #project-dialog button, #section-dialog button')];
   const disabled = controls.map(el => el.disabled);
   controls.forEach(el => el.disabled = true);
-  try { await fn(); } catch (e) { notice(e.message || '요청을 완료하지 못했습니다.', true); if($('media-dialog').open)$('media-status').textContent=e.message; if($('project-dialog').open)$('project-error').textContent=e.message; }
+  try { await fn(); } catch (e) { notice(e.message || '요청을 완료하지 못했습니다.', true); if($('media-dialog').open)$('media-status').textContent=e.message; if($('project-dialog').open)$('project-error').textContent=e.message; if($('section-dialog').open)$('section-error').textContent=e.message; }
   finally { busy = false; $('media-dialog').inert=false; $('workspace').inert = false; $('project-form').inert = false; $('logout').disabled = false; controls.forEach((el, i) => el.disabled = disabled[i]); updateButtons(); }
 }
 async function api(path, options = {}) {
@@ -321,21 +321,65 @@ function renderFields(){if(!current)return;
   media:id=>openMedia(id),update:updateButtons,upload:id=>{projectUpload=null;uploadField=id;const f=current.fields.find(f=>f.id===id);$('file-upload').accept=isPDFLink(f)?'application/pdf':(['video','source'].includes(f?.tag)&&!['poster','srcset'].includes(f?.attribute))?'video/mp4':f?.tag==='img'||['poster','srcset'].includes(f?.attribute)?'image/png,image/jpeg,image/gif,image/webp':'image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4';$('file-upload').click();},
   act:performStructure,add:openAdd,openIntro:()=>switchTab('intro')},activeTab);
 }
-async function performStructure(operation){await run(async()=>{
+async function performStructure(operation,dialog){await run(async()=>{
  const section=current.sections.find(s=>s.id===operation.id);
  if(operation.action==='remove'&&!await confirmAction('섹션 삭제',`“${section?.title||'선택한 섹션'}”과 안의 내용을 초안에서 삭제할까요? 발행 전까지 홈페이지는 유지됩니다.`, '삭제'))return;
+ const newsGroupIndex=operation.template==='news'?current.sections.filter(s=>s.kind==='infoGroup').findIndex(s=>s.id===operation.parent):-1;
  current={...current,...await api(`/api/structure?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{...payload(),operation}})};
+ dialog?.close();
  changes={};projectChanges={};
- if(operation.action==='add'){
+ if(newsGroupIndex>=0){
+  const group=current.sections.filter(s=>s.kind==='infoGroup')[newsGroupIndex];
+  const first=current.sections.find(s=>s.parent===group?.id&&s.kind==='news');
+  if(first)revealSection(first.id);
+ }else if(operation.action==='add'){
  const title=operation.title||templateNames[operation.template];
  const candidates=current.sections.filter(s=>s.title===title);
  if(candidates.length)revealSection(candidates.at(-1).id);
  }
  await loadPages();renderFields();notice('구성을 초안에 저장했습니다. 발행하면 홈페이지에 반영됩니다.');
 });}
-let addParent,addPlacement;
-function openAdd(parent,types,placement={}){addPlacement=placement;addParent=parent?.id||null;$('section-form').reset();const options=$('section-type');options.replaceChildren();for(const type of types)options.append(new Option(templateNames[type],type));$('section-dialog-title').textContent=parent?`${parent.title}에 추가`:'새 섹션 추가';$('section-dialog').showModal();}
-$('section-form').onsubmit=e=>{e.preventDefault();const operation={...addPlacement,action:'add',parent:addParent,template:$('section-type').value,title:$('section-name').value};$('section-dialog').close();performStructure(operation);};
+let addParent,addPlacement,addHeading;
+const sectionForm=$('section-form'),sectionDialog=$('section-dialog');
+const newsDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+function updateSectionForm(){
+ const isNews=$('section-type').value==='news';
+ $('section-news-fields').hidden=!isNews;
+ $('section-news-fields').disabled=!isNews;
+ $('section-basic-fields').hidden=isNews;
+ $('section-dialog-title').textContent=isNews?'News 추가':addHeading;
+ $('section-error').textContent='';
+}
+function openAdd(parent,types,placement={}){
+ addPlacement=placement;
+ addParent=parent?.id||null;
+ addHeading=parent?`${parent.title}에 추가`:'새 섹션 추가';
+ sectionForm.reset();
+ sectionForm.elements.dateKo.value=newsDate.format(new Date());
+ const options=$('section-type');
+ options.replaceChildren(...types.map(type=>new Option(templateNames[type],type)));
+ $('section-type-label').hidden=types.length===1&&types[0]==='news';
+ updateSectionForm();
+ sectionDialog.showModal();
+ if(options.value==='news')sectionForm.elements.titleKo.focus();
+}
+$('section-type').onchange=updateSectionForm;
+sectionForm.onsubmit=event=>{
+ event.preventDefault();
+ const template=$('section-type').value;
+ const operation={...addPlacement,action:'add',parent:addParent,template,title:$('section-name').value};
+ if(template==='news'){
+  const news=Object.fromEntries(new FormData(sectionForm));
+  if(!news.titleKo.trim()&&!news.titleEn.trim()){
+   $('section-error').textContent='한국어 또는 English 제목을 입력해 주세요.';
+   sectionForm.elements.titleKo.focus();
+   return;
+  }
+  operation.news=news;
+ }
+ $('section-error').textContent='';
+ performStructure(operation,sectionDialog);
+};
 $('undo-structure').onclick=()=>run(async()=>{
  if(dirty()&&!await confirmAction('구성 되돌리기','현재 편집 중인 문구와 마지막 구성 변경을 이전 상태로 되돌릴까요?','되돌리기'))return;
  current={...current,...await api(`/api/undo?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{...payload(),changes:{},project:current.project}})};changes={};projectChanges={};await loadPages();renderFields();notice('마지막 구성 변경을 되돌렸습니다.');

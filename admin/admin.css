@@ -124,3 +124,12 @@ body{background:#f7f8fa;color:#20242b;font-family:Arial,'Apple SD Gothic Neo','M
 .intro-inline-link{color:#245bd2;text-decoration:underline;text-underline-offset:3px}
 .intro-link-help{margin:12px 0 0}
 .intro-link-selection{overflow-wrap:anywhere;max-height:8rem;overflow:auto}
+
+#section-dialog:has(#section-news-fields:not([hidden])){width:min(740px,calc(100vw - 32px));max-height:calc(100dvh - 32px)}
+#section-news-fields{border:0;padding:0;margin:0;min-width:0}
+.news-form-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+#section-news-fields textarea{margin-top:6px;min-height:110px}
+#section-error{color:#9c2424}
+#section-error:empty{display:none}
+.section-inspector>.add-news{margin:8px 0 18px}
+@media(max-width:580px){.news-form-columns{grid-template-columns:minmax(0,1fr)}}

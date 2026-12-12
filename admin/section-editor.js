@@ -68,6 +68,8 @@ export function renderFormEditor(host,ctx,mode='content'){
  const inspector=el('section','section-inspector');inspector.setAttribute('aria-label','선택한 섹션 편집');host.append(outline,inspector);
  if(!selected){inspector.append(el('h2','','첫 섹션을 추가하세요'),el('p','muted','왼쪽의 추가 버튼에서 원하는 구성을 선택하세요.'));return;}
  const top=el('div','inspector-heading');const titles=el('div');titles.append(el('p','eyebrow',names[selected.kind]),el('h2','',selected.title));top.append(titles,actions(selected));inspector.append(top);
+ const newsGroup=selected.kind==='infoGroup'&&(selected.title.toLowerCase()==='news'||all.some(s=>s.parent===selected.id&&s.kind==='news'));
+ if(newsGroup)inspector.append(button('+ 블록 추가',()=>ctx.add(selected,['news']),'add-block add-news'));
  const search=document.getElementById('field-search').value.toLowerCase();
  function imagePreview(url,container){if(!url)return;const img=el('img','asset-preview');img.alt='이미지 미리보기';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{img.hidden=true;container.append(el('span','image-fallback','이미지를 불러올 수 없습니다. 새 파일이나 주소를 선택하세요.'));};container.append(img);
   if(url.startsWith('/assets/uploads/'))ctx.localImage(url).then(src=>{if(img.isConnected)img.src=src;});else{try{const u=new URL(url,ctx.siteOrigin);if(['https:','http:'].includes(u.protocol))img.src=u.href;}catch{img.hidden=true;}}
@@ -146,7 +148,7 @@ export function renderFormEditor(host,ctx,mode='content'){
   else runOperation({action:'move',id,target,position});
  }}));
  const choices=allowedTemplates(selected,page);if(selected.kind==='navigation'){for(const choice of choices)inspector.append(button('+ '+templateNames[choice]+' 추가',()=>ctx.add(selected,[choice]),'add-block'));}
- else if(choices.length)inspector.append(button(selected.kind==='participants'?'+ 참여자 추가':selected.kind==='category'?'+ 작업 카드 추가':'+ 내용 블록 추가',()=>ctx.add(selected,choices),'add-block'));
+ else if(choices.length&&!newsGroup)inspector.append(button(selected.kind==='participants'?'+ 참여자 추가':selected.kind==='category'?'+ 작업 카드 추가':'+ 내용 블록 추가',()=>ctx.add(selected,choices),'add-block'));
  if(selected.kind==='card')inspector.append(el('p','editor-tip','카드는 홈 화면의 썸네일입니다. 상세 페이지 본문은 왼쪽 프로젝트 메뉴에서 편집하세요.'));
  if(selected.kind==='detail')inspector.append(el('p','muted','이미지와 텍스트는 하나의 섹션으로 함께 이동합니다. 아래 추가 버튼으로 이미지나 설명을 더 넣을 수 있습니다.'));
 }
