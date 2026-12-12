@@ -13,7 +13,10 @@ pnpm install
 pnpm test
 pnpm build
 pnpm preview --port 8081  # http://127.0.0.1:8081/
+node scripts/preview.js --admin --port 8082  # http://127.0.0.1:8082/admin/
 ```
+
+The local admin preview loads the checkout’s content without Google login. Its drafts are stored in the local browser. Use the hosted admin to publish.
 
 Node.js 24 and pnpm 11 are used for development only. The generated `admin/app.bundle.js` is checked in so the existing GitHub Pages branch deployment can serve it without an application build step. CI verifies tests and bundle reproducibility. Rebuild and commit the bundle whenever admin source changes.
 

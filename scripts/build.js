@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { API_ORIGIN } from '../admin/config.js';
-import { build, transform } from 'esbuild';
-await build({ entryPoints:['admin/app.js'], bundle:true, format:'iife', platform:'browser',
-  plugins:[{name:'canvas-css',setup(builder){builder.onLoad({filter:/\.css$/},async({path})=>({contents:(await transform(await readFile(path,'utf8'),{loader:'css',minify:true})).code,loader:'text'}));}}], target:['es2022'], outfile:'admin/app.bundle.js', minify:true, legalComments:'eof', sourcemap:false });
+import { bundleAdmin } from './admin-bundle.js';
+await bundleAdmin();
 console.log('Built static admin/app.bundle.js. GitHub credentials stay on the auth server.');
 
 if(API_ORIGIN && (new URL(API_ORIGIN).origin!==API_ORIGIN || !API_ORIGIN.startsWith('https://')))throw new Error('Invalid API_ORIGIN');

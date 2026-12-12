@@ -37,6 +37,7 @@ test('opening the local HTML file refuses authentication',()=>{
 test('Google CSP and bundled script exclude direct GitHub credentials',()=>{
   assert.ok(html.includes('connect-src https://accounts.google.com/gsi/'));
   assert.ok(!html.includes('github_pat_'));
+  assert.ok(!bundle.includes('preview-content.json'));
   assert.ok(html.includes("script-src 'self' https://accounts.google.com/gsi/client;"));
   assert.ok(html.includes('./app.bundle.js'));
   assert.ok(html.includes('accounts.google.com'));

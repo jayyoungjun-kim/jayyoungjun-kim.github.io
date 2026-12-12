@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 test('local preview serves public pages, uploaded media and video byte ranges', async t => {
   const root = await mkdtemp(join(tmpdir(), 'portfolio preview '));
@@ -67,4 +68,28 @@ test('local preview serves public pages, uploaded media and video byte ranges', 
     const response = await fetch(new URL(path, origin), { method: 'HEAD' });
     assert.equal(response.status, 404, path);
   }
+});
+
+
+test('local admin preview serves checkout content and a separate development bundle', async t => {
+  const processHandle = spawn(process.execPath, [fileURLToPath(new URL('../scripts/preview.js', import.meta.url)),
+    '--admin', '--port', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const output = createInterface({ input: processHandle.stdout });
+  t.after(() => {
+    output.close();
+    processHandle.kill();
+  });
+  const [line] = await once(output, 'line', { signal: AbortSignal.timeout(5000) });
+  const origin = line.slice('Local: '.length);
+  const admin = new URL('/admin/', origin);
+  const [html, bundle, snapshot] = await Promise.all([
+    fetch(admin).then(response => response.text()),
+    fetch(new URL('app.bundle.js', admin)).then(response => response.text()),
+    fetch(new URL('preview-content.json', admin)).then(response => response.json()),
+  ]);
+  assert.ok(html.includes('project-dashboard'));
+  assert.ok(bundle.includes('jay-portfolio-local-preview'));
+  assert.ok(snapshot.pages.some(page => page.path === 'index.html'));
+  assert.ok(snapshot.pages.every(page => !page.path.startsWith('admin/')));
+  assert.equal((await fetch(new URL('preview-content.json', admin), { method: 'POST' })).status, 405);
 });

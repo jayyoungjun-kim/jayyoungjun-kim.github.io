@@ -9,7 +9,9 @@ import { templateNames } from '../lib/sections.js';
 import { GoogleAdmin } from '../lib/google-service.js';
 import { renderProjectList, renderProjectSettings, statuses } from './projects.js';
 import { disposeVisualCanvas } from './visual-canvas.js';
-const service = new GoogleAdmin(REPOSITORY, SITE_ORIGIN, API_ORIGIN);
+const localPreview = __LOCAL_ADMIN_PREVIEW__;
+const siteOrigin = localPreview ? location.origin : SITE_ORIGIN;
+let service = new GoogleAdmin(REPOSITORY, SITE_ORIGIN, API_ORIGIN);
 
 const $ = id => document.getElementById(id);
 let token = false, pages = [], current = null, changes = {}, activeTab = 'content', busy = false, uploadField;
@@ -35,8 +37,9 @@ function updateButtons() {
   $('undo-structure').hidden=activeTab==='project';
   $('undo-structure').disabled=disabled||!current?.undoAvailable;
   $('save').disabled=disabled||!dirty();
+  $('publish').hidden = localPreview;
   $('publish').disabled = disabled || (!dirty() && (!current?.revision || current.projectApplied)) || current?.conflict;
-  $('delete-project').hidden = !current?.project;
+  $('delete-project').hidden = localPreview || !current?.project;
   $('delete-project').disabled = disabled || current?.conflict;
   $('discard').disabled = disabled || !current?.revision;
   if (current) $('draft-status').textContent = dirty() ? '저장하지 않은 변경사항이 있습니다.' : current.projectApplied ?
@@ -78,15 +81,27 @@ async function login(credential) {
       credential = '';
       token = true;
       $('account').textContent = user.login;
-      $('login').hidden = true; $('workspace').hidden = false; $('logout').hidden = false;refreshSidebar?.();
+      $('login').hidden = true; $('workspace').hidden = false; $('logout').hidden = localPreview;refreshSidebar?.();
       await loadPages();
       if (!current) await showProjects();
-      notice('로그인 유지 중 · 새로고침해도 로그인 상태가 유지됩니다. 초안은 이 브라우저에 저장됩니다.');
-      startSync();
+      if (localPreview) {
+        notice('로컬 미리보기 · 프로젝트를 편집하고 이 브라우저에 임시저장할 수 있습니다. 사이트 반영은 운영 어드민에서 합니다.');
+        $('sync-strip').hidden = true;
+        $('media-upload').hidden = true;
+      } else {
+        notice('로그인 유지 중 · 새로고침해도 로그인 상태가 유지됩니다. 초안은 이 브라우저에 저장됩니다.');
+        startSync();
+      }
     } catch (e) { showLogin(); throw e; }
   });
 }
-function setup() {
+async function setup() {
+  if (__LOCAL_ADMIN_PREVIEW__) {
+    const { PreviewAdmin } = await import('../scripts/local-admin-service.js');
+    service = new PreviewAdmin(REPOSITORY, siteOrigin);
+    await login();
+    return;
+  }
   if(location.origin!==SITE_ORIGIN) {
     $('connection').textContent='관리자 화면은 온라인 홈페이지에서 열어 주세요. 로컬 파일에서는 로그인할 수 없습니다.';
     return;
@@ -222,9 +237,9 @@ function showPageData(data,tab=data.project?'project':'content') {
 }
 const imageCache=new Map();
 async function localImage(path){
- const address=new URL(path,SITE_ORIGIN);
+ const address=new URL(path,siteOrigin);
  if(!['http:','https:'].includes(address.protocol)||address.username||address.password)throw new Error('이미지 주소를 확인해 주세요.');
- if(address.origin!==SITE_ORIGIN||!address.pathname.startsWith('/assets/uploads/'))return address.href;
+ if(address.origin!==siteOrigin||!address.pathname.startsWith('/assets/uploads/'))return address.href;
  if(imageCache.has(path))return imageCache.get(path);
  try{const blob=await api('/api/uploads/'+address.pathname.split('/').pop());const url=URL.createObjectURL(blob);objectURLs.add(url);imageCache.set(path,url);return url;}catch{return address.href;}
 }
@@ -239,7 +254,7 @@ function renderFields(){if(!current)return;
    pick:key=>openMedia(key),editDetail:()=>selectTab('content')});
   return;
  }
- renderSectionEditor($('fields'),{current,changes,pages,siteOrigin:SITE_ORIGIN,localImage,api,
+ renderSectionEditor($('fields'),{current,changes,pages,siteOrigin,localImage,api,
   media:id=>openMedia(id),update:updateButtons,upload:id=>{projectUpload=null;uploadField=id;const f=current.fields.find(f=>f.id===id);$('file-upload').accept=isPDFLink(f)?'application/pdf':(['video','source'].includes(f?.tag)&&!['poster','srcset'].includes(f?.attribute))?'video/mp4':f?.tag==='img'||['poster','srcset'].includes(f?.attribute)?'image/png,image/jpeg,image/gif,image/webp':'image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4';$('file-upload').click();},
   act:performStructure,add:openAdd,openIntro:()=>run(async()=>{if(await leavePage())await openPage('JavaScript/script.js');})},activeTab);
 }
@@ -328,7 +343,7 @@ async function pollDeployment(sha, count) {
 $('preview').onclick = () => run(async () => {
   const { html } = await api(`/api/preview?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: payload() });
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  await resolvePreviewUploads(doc, SITE_ORIGIN, localImage);
+  await resolvePreviewUploads(doc, siteOrigin, localImage);
   $('preview-frame').srcdoc = '<!doctype html>' + doc.documentElement.outerHTML; $('preview-dialog').showModal();
 });
 $('mobile-preview').onclick = () => { const mobile = $('preview-frame').classList.toggle('mobile'); $('mobile-preview').textContent = mobile ? '전체 폭' : '모바일 폭'; };
@@ -364,7 +379,7 @@ $('file-upload').onchange = () => { const file = $('file-upload').files[0]; $('f
     const optimized=await optimizeImage(file);
     const result = await api('/api/uploads', { method: 'POST', body: optimized.file });
     if(projectUpload)setProjectField(projectUpload,result.url);
-    else changes[uploadField] = file.type==='application/pdf' ? new URL(result.url, SITE_ORIGIN).href : result.url;
+    else changes[uploadField] = file.type==='application/pdf' ? new URL(result.url, siteOrigin).href : result.url;
     projectUpload=null;renderFields();updateButtons();notice(optimized.note+' · 초안에 연결했습니다.');
   });
 };
@@ -392,9 +407,9 @@ function renderMedia(){
    else changes[mediaTarget]=item.url;
    $('media-dialog').close();renderFields();updateButtons();
   });
-  action('주소 복사',async()=>{try{await navigator.clipboard.writeText(new URL(item.url,SITE_ORIGIN).href);$('media-status').textContent='파일 주소를 복사했습니다.';}catch{$('media-status').textContent=new URL(item.url,SITE_ORIGIN).href;}});
-  if(!item.published)action('GitHub에 저장',()=>run(async()=>{await api('/api/media',{method:'POST',body:{name:item.name}});mediaItems=(await api('/api/media')).files;renderMedia();}));
-  action('삭제',()=>run(async()=>{
+  action('주소 복사',async()=>{try{await navigator.clipboard.writeText(new URL(item.url,siteOrigin).href);$('media-status').textContent='파일 주소를 복사했습니다.';}catch{$('media-status').textContent=new URL(item.url,siteOrigin).href;}});
+  if(!localPreview&&!item.published)action('GitHub에 저장',()=>run(async()=>{await api('/api/media',{method:'POST',body:{name:item.name}});mediaItems=(await api('/api/media')).files;renderMedia();}));
+  if(!localPreview)action('삭제',()=>run(async()=>{
    if([...Object.values(changes),...Object.values(projectChanges)].some(value=>String(value).includes(item.url)))throw new Error('현재 편집 중인 파일입니다. 먼저 연결을 변경해 주세요.');
    if(!window.confirm('이 파일을 보관함에서 삭제할까요? 페이지나 저장된 초안에서 사용 중이면 삭제되지 않습니다.'))return;
    await api('/api/media',{method:'DELETE',body:{name:item.name}});mediaItems=(await api('/api/media')).files;renderMedia();

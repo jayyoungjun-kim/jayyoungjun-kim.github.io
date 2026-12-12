@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { realpath, stat } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -25,7 +26,31 @@ const mime = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };
-const { values: { port } } = parseArgs({ options: { port: { type: 'string', default: '8080' } } });
+const { values: { port, admin } } = parseArgs({ options: {
+  port: { type: 'string', default: '8080' }, admin: { type: 'boolean', default: false }
+} });
+const previewBundle = admin
+  ? (await (await import('./admin-bundle.js')).bundleAdmin({ preview: true, root })).outputFiles[0].contents
+  : null;
+
+async function previewContent() {
+  const entries = await readdir(root, { withFileTypes: true });
+  const paths = entries.filter(entry => entry.isFile() && /^[a-z0-9][a-z0-9-]{0,79}\.html$/.test(entry.name))
+    .map(entry => entry.name);
+  paths.push('JavaScript/script.js');
+  const pages = await Promise.all(paths.map(async path => {
+    const file = resolve(root, path);
+    if (await realpath(file) !== file) return null;
+    const source = await readFile(file, 'utf8');
+    return { path, source, sha: createHash('sha1').update(source).digest('hex') };
+  }));
+  const uploads = resolve(root, 'assets/uploads');
+  const files = await Promise.all((await readdir(uploads, { withFileTypes: true })).filter(file =>
+    file.isFile() && /^[a-f0-9-]{36}\.(?:png|jpg|gif|webp|mp4)$/.test(file.name)).map(async ({ name }) => ({
+    path: 'assets/uploads/'+name, size: (await stat(resolve(uploads, name))).size
+  })));
+  return { pages: pages.filter(Boolean), media: { files, catalog: {} } };
+}
 
 function isPublic(pathname, extension) {
   const parts = pathname.slice(1).split('/');
@@ -52,6 +77,21 @@ const server = createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     const pathname = path.endsWith('/') ? path + 'index.html' : path;
+    if (previewBundle && ['/admin/index.html', '/admin/app.bundle.js', '/admin/preview-content.json'].includes(pathname)) {
+      const type = mime[extname(pathname)];
+      let body;
+      if (pathname.endsWith('.html')) {
+        body = (await readFile(resolve(root, 'admin/index.html'), 'utf8'))
+          .replace('img-src https:', "img-src 'self' https:")
+          .replace('media-src https:', "media-src 'self' https:");
+      } else if (pathname.endsWith('.json')) {
+        body = JSON.stringify(await previewContent());
+      } else {
+        body = Buffer.from(previewBundle);
+      }
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) });
+      return res.end(req.method === 'HEAD' ? undefined : body);
+    }
     const extension = extname(pathname).toLowerCase();
     if (!mime[extension] || !isPublic(pathname, extension)) {
       res.writeHead(404).end();
@@ -88,5 +128,7 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(Number(port), '127.0.0.1', () => {
-  console.log('Local: http://127.0.0.1:' + server.address().port + '/');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  console.log('Local: ' + origin + '/');
+  if (admin) console.log('Admin preview: ' + origin + '/admin/');
 });
