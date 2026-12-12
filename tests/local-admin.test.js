@@ -309,3 +309,28 @@ test('adding a filled INFO News block saves both languages at the top as one dra
   assert.equal(files.get(page).source,published);
   assert.equal(writes.length,0);
 });
+
+test('News creation translates only omitted Korean fields and keeps failed translations out of the draft',async()=>{
+  const {admin,files,store}=await fixture();
+  const page='info.html';
+  files.set(page,{sha:'info-auto-translation',source:readFileSync(new URL('../info.html',import.meta.url),'utf8')});
+  const data=await admin.request('/api/page?page='+page);
+  const group=data.sections.find(s=>s.kind==='infoGroup'&&s.title==='News');
+  const news={dateKo:'2026-12',titleKo:'디자인 강연',bodyKo:'한국어 본문',bodyEn:'Manually written copy.',hrefKo:'https://example.com/design'};
+  const operation={action:'add',template:'news',title:'',parent:group.id,news};
+  const add=()=>admin.request('/api/structure?page='+page,{method:'POST',body:{...data,operation}});
+  admin.translateNews=async()=>{throw Object.assign(new Error('번역에 실패했습니다.'),{status:502});};
+  await assert.rejects(add(),{status:502});
+  assert.equal(await store.get('drafts',page),null);
+  admin.translateNews=async fields=>{
+    assert.deepEqual(fields,{titleEn:'디자인 강연'});
+    return {titleEn:'Design Lecture'};
+  };
+  const saved=await add();
+  const first=saved.sections.find(s=>s.kind==='news');
+  const html=saved.source.slice(first.start,first.end);
+  assert.match(html,/Design Lectur<span/);
+  assert.match(html,/Manually written copy\./);
+  assert.match(html,/info-section-date-first" data-locale="en" lang="en">2026-12/);
+  assert.equal(html.match(/https:\/\/example\.com\/design/g).length,2);
+});

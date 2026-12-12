@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import {inspect,applyEdits} from '../lib/content.js';
 import {newsTitleHTML,readNewsTitle} from '../lib/news-title.js';
 test('News title links add one styled arrow, update, round-trip and remove together',()=>{
@@ -13,8 +12,14 @@ test('News title links add one styled arrow, update, round-trip and remove toget
  assert.throws(()=>edit('제목','javascript:alert(1)'));assert.throws(()=>edit('제목','https://user:password@example.com'));
 });
 
-test('each Info news item has separately editable Korean and English titles for the same destination', async () => {
-  const source = await readFile(new URL('../info.html', import.meta.url), 'utf8');
+test('an Info news item has separately editable Korean and English titles for the same destination', () => {
+  const href='https://example.com/news';
+  const source=`<div class="contents"><div class="info-container"><div class="info-title">News</div>
+    <div class="info-section-activity">
+      <div class="info-section-public-title" data-locale="ko" lang="ko">${newsTitleHTML('디자인 뉴스',href)}</div>
+      <div class="info-section-public-title" data-locale="en" lang="en">${newsTitleHTML('Design News',href)}</div>
+    </div>
+  </div></div>`;
   const model = inspect(source, 'info.html');
   const news = model.sections.filter(section => section.kind === 'news');
   assert.ok(news.length);

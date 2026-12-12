@@ -24,6 +24,21 @@ export class PreviewAdmin extends LocalAdmin {
     return { login: '로컬 미리보기' };
   }
 
+  async translateNews(fields) {
+    const settings={sourceLanguage:'ko',targetLanguage:'en'};
+    let translator;
+    try {
+      if (!globalThis.Translator || await globalThis.Translator.availability(settings)==='unavailable') throw new Error();
+      translator=await globalThis.Translator.create(settings);
+      const translated=await Promise.all(Object.entries(fields).map(async([key,text])=>[key,await translator.translate(text)]));
+      return Object.fromEntries(translated);
+    } catch {
+      throw new HttpError(503,'이 브라우저에서 로컬 자동 번역을 사용할 수 없습니다. 운영 어드민에서 번역하거나 영어를 직접 입력해 주세요.');
+    } finally {
+      translator?.destroy();
+    }
+  }
+
   request(route, options) {
     const path = new URL(route, this.siteOrigin).pathname;
     if (['/api/publish', '/api/unpublish', '/api/deployment'].includes(path) ||

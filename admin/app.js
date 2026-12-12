@@ -5,6 +5,7 @@ import { optimizeImage } from './image-optimizer.js';
 import { isPDFLink, resolvePreviewUploads } from './preview-assets.js';
 import { REPOSITORY, SITE_ORIGIN, GOOGLE_CLIENT_ID, API_ORIGIN } from './config.js';
 import { renderSectionEditor, revealSection } from './section-editor.js';
+import { newsNeedingTranslation } from '../lib/news-translation.js';
 import { templateNames } from '../lib/sections.js';
 import { GoogleAdmin } from '../lib/google-service.js';
 import { renderProjectList, renderProjectSettings, statuses } from './projects.js';
@@ -59,7 +60,7 @@ async function run(fn) {
   $('workspace').inert = true;
   $('project-form').inert = true;
   $('logout').disabled = true;
-  const controls = [...document.querySelectorAll('#workspace button, #workspace input, #workspace textarea, #project-dialog button, #section-dialog button')];
+  const controls = [...document.querySelectorAll('#workspace button, #workspace input, #workspace textarea, #project-dialog button, #section-dialog :is(button,input,textarea,select)')];
   const disabled = controls.map(el => el.disabled);
   controls.forEach(el => el.disabled = true);
   try { await fn(); } catch (e) { notice(e.message || '요청을 완료하지 못했습니다.', true); if($('media-dialog').open)$('media-status').textContent=e.message; if($('project-dialog').open)$('project-error').textContent=e.message; if($('section-dialog').open)$('section-error').textContent=e.message; }
@@ -325,7 +326,18 @@ async function performStructure(operation,dialog){await run(async()=>{
  const section=current.sections.find(s=>s.id===operation.id);
  if(operation.action==='remove'&&!await confirmAction('섹션 삭제',`“${section?.title||'선택한 섹션'}”과 안의 내용을 초안에서 삭제할까요? 발행 전까지 홈페이지는 유지됩니다.`, '삭제'))return;
  const newsGroupIndex=operation.template==='news'?current.sections.filter(s=>s.kind==='infoGroup').findIndex(s=>s.id===operation.parent):-1;
- current={...current,...await api(`/api/structure?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{...payload(),operation}})};
+ if(dialog){
+  if(operation.news&&Object.keys(newsNeedingTranslation(operation.news)).length) {
+   $('section-progress').textContent='영어 번역을 준비하는 중입니다…';
+  }
+ }
+ try{
+  current={...current,...await api(`/api/structure?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{...payload(),operation}})};
+ }finally{
+  if(dialog){
+   $('section-progress').textContent='';
+  }
+ }
  dialog?.close();
  changes={};projectChanges={};
  if(newsGroupIndex>=0){
@@ -341,6 +353,7 @@ async function performStructure(operation,dialog){await run(async()=>{
 });}
 let addParent,addPlacement,addHeading;
 const sectionForm=$('section-form'),sectionDialog=$('section-dialog');
+sectionDialog.oncancel=event=>{if(busy)event.preventDefault();};
 const newsDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 function updateSectionForm(){
  const isNews=$('section-type').value==='news';

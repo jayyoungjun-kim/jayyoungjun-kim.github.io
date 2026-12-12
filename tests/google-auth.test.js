@@ -66,3 +66,21 @@ test('persistent sessions survive Google expiry, store only hashes, and revoke o
  assert.equal((await handler(sessionRequest('/session'),configured)).status,401);
  assert.equal((await handler(sessionRequest('/github'),configured)).status,401);
 });
+
+test('automated News translation requires admin authentication and accepts only known fields',async()=>{
+ const calls=[];
+ const configured={...env,AI:{run:async(model,input)=>{
+  calls.push({model,input});
+  return {choices:[{finish_reason:'stop',message:{content:JSON.stringify({bodyEn:'First line\n\nSecond line'})}}]};
+ }}};
+ const denied=createHandler({verify:async()=>{throw Error();}});
+ assert.equal((await denied(request('/translate-news','POST',{titleEn:'첫 줄'}),configured)).status,401);
+ const handler=createHandler({verify:async()=>({login:'owner'})});
+ assert.equal((await handler(request('/translate-news','POST',{hrefEn:'https://example.com/'}),configured)).status,422);
+ assert.equal(calls.length,0);
+ const response=await handler(request('/translate-news','POST',{bodyEn:'첫 줄\n\n둘째 줄'}),configured);
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{bodyEn:'First line\n\nSecond line'});
+ assert.equal(calls.length,1);
+ assert.deepEqual(JSON.parse(calls[0].input.messages.at(-1).content),{bodyEn:'첫 줄\n\n둘째 줄'});
+});

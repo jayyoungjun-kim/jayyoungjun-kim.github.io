@@ -1,4 +1,6 @@
 import {liveStub,liveFile} from './live-content.js';
+import {HttpError,requireValue} from '../lib/errors.js';
+import {translateNews} from './news-translation.js';
 export {LiveContent} from './live-content.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 const keys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
@@ -17,6 +19,27 @@ export function allowedRoute(path,method) {
 }
 const sessionPattern=/^ps_[a-f0-9]{64}$/;
 async function sessionKey(token){return 'session:'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,'0')).join('');}
+async function readJSON(request,limit) {
+  const reader=request.body?.getReader();
+  requireValue(reader,400,'요청 내용이 없습니다.');
+  const chunks=[];
+  let size=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    size+=value.byteLength;
+    if(size>limit){
+      await reader.cancel();
+      throw new HttpError(413,'요청이 너무 큽니다.');
+    }
+    chunks.push(value);
+  }
+  const bytes=new Uint8Array(size);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+  try{return JSON.parse(new TextDecoder().decode(bytes));}
+  catch{throw new HttpError(400,'잘못된 요청입니다.');}
+}
 export function createHandler({verify=authenticate,fetcher=fetch}={}) {
  return async(request,env)=>{
   const headers={'Access-Control-Allow-Origin':ORIGIN,'Vary':'Origin','Cache-Control':'no-store','Content-Type':'application/json','X-Content-Type-Options':'nosniff'};
@@ -52,6 +75,15 @@ export function createHandler({verify=authenticate,fetcher=fetch}={}) {
    return new Response(JSON.stringify({ok:true}),{headers});
   }
   if(url.pathname==='/session'&&request.method==='GET')return new Response(JSON.stringify(user),{headers});
+  if(url.pathname==='/translate-news'&&request.method==='POST'){
+   try{
+    const fields=await readJSON(request,96*1024);
+    return new Response(JSON.stringify(await translateNews(env.AI,fields)),{headers});
+   }catch(error){
+    return error instanceof HttpError?reply(error.status,error.message):
+      reply(502,'영어 번역을 완료하지 못했습니다. 다시 시도하거나 영어를 직접 입력해 주세요.');
+   }
+  }
   if(!url.pathname.startsWith('/github'))return reply(404,'지원하지 않는 요청입니다.');
   const path=url.pathname.slice(7);
   if(path==='/live-status'&&request.method==='GET'&&env.LIVE_CONTENT){
@@ -61,12 +93,8 @@ export function createHandler({verify=authenticate,fetcher=fetch}={}) {
   if(!allowedRoute(path,request.method))return reply(403,'지원하지 않는 저장소 작업입니다.');
   let body;
   if(['POST','PATCH'].includes(request.method)){
-   // Limit before buffering the entire request, including requests without Content-Length.
-   const reader=request.body?.getReader();if(!reader)return reply(400,'요청 내용이 없습니다.');
-   const chunks=[];let size=0;
-   for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>12*1024*1024){await reader.cancel();return reply(413,'요청이 너무 큽니다.');}chunks.push(value);}
-   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
-   try{body=JSON.parse(new TextDecoder().decode(bytes));}catch{return reply(400,'잘못된 요청입니다.');}
+   try{body=await readJSON(request,12*1024*1024);}
+   catch(error){return error instanceof HttpError?reply(error.status,error.message):reply(400,'잘못된 요청입니다.');}
    if(path==='/git/refs/heads/master'&&(body.force!==false||!/^[a-f0-9]{40}$/.test(body.sha||'')))return reply(403,'강제 덮어쓰기는 허용되지 않습니다.');
    if(path==='/git/trees'&&(!Array.isArray(body.tree)||body.tree.some(item=>!(/^[a-z0-9][a-z0-9-]{0,79}\.html$/.test(item.path)||item.path==='JavaScript/script.js'||item.path==='assets/uploads/library.json'||/^assets\/uploads\/[a-f0-9-]+\.(png|jpg|gif|webp|pdf|mp4)$/.test(item.path))||item.mode!=='100644'||item.type!=='blob'||(item.sha===null&&['index.html','about.html','info.html','JavaScript/script.js'].includes(item.path)))))return reply(403,'허용되지 않은 콘텐츠 경로입니다.');
   }

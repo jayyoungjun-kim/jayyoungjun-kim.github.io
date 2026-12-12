@@ -3,6 +3,7 @@
   "main": "server/worker.js",
   "compatibility_date": "2026-09-06",
   "workers_dev": true,
+  "ai": { "binding": "AI" },
   "vars": {
     "GOOGLE_CLIENT_ID": "660453347503-c0dsbipendf78q18c306jbjq9hs9fh94.apps.googleusercontent.com"
   },
