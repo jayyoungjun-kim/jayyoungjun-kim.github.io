@@ -29,3 +29,91 @@ body{background:#f7f8fa;color:#20242b;font-family:Arial,'Apple SD Gothic Neo','M
 .sidebar{height:var(--sidebar-available-height,calc(100dvh - 140px));max-height:var(--sidebar-available-height,calc(100dvh - 140px));overflow-y:auto;overflow-x:hidden;padding-bottom:32px;scroll-padding-bottom:24px;scrollbar-gutter:stable}
 .sidebar>.history-button{display:block;width:calc(100% - 16px);white-space:normal;overflow-wrap:anywhere}
 @media(max-width:700px){.sidebar{height:auto;max-height:min(260px,var(--sidebar-available-height,260px))}}
+
+/* Project Studio */
+.workspace{grid-template-columns:244px minmax(0,1fr);background:#f7f7f7;color:#161616}
+.workspace>.editor{max-width:1700px;width:100%;padding:40px}
+.sidebar{background:#fff;height:var(--sidebar-available-height,calc(100dvh - 80px));padding:24px}
+#studio-nav,#pages{display:grid;gap:6px}
+#studio-nav button{width:100%;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px;text-align:left;background:transparent;border:0;font-size:14px}
+#studio-nav button:hover,#studio-nav button.active{background:#eee}
+#studio-nav button.active{font-weight:600;color:#161616}
+#project-count{font-size:12px;color:#686868}
+#studio-nav #pages{padding:6px 0;border-top:1px solid #eee;border-bottom:1px solid #eee}
+.project-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:30px}
+.project-heading h1,#project-back:not([hidden])+.editor-heading h1{font-size:36px;line-height:1.2;letter-spacing:-1.3px;margin:0}
+.project-heading .primary{white-space:nowrap}
+.project-stats{display:flex;gap:60px;border-block:1px solid #d7d7d7;padding:22px 0;margin:0 0 30px}
+.project-stats strong{display:block;font-size:30px;line-height:1.2;font-weight:500;margin-top:8px}
+.project-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:24px}
+.project-toolbar input{max-width:340px}
+.project-toolbar select{width:auto;max-width:170px}
+.project-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+.project-card{background:white;border:1px solid #dedede;border-radius:7px;overflow:hidden;min-width:0}
+.project-card-open{display:block;width:100%;padding:0;border:0;background:white;text-align:left}
+.project-card-open:hover{background:#f5f5f5}
+.project-card-open:focus-visible{outline-offset:-4px}
+.project-cover{min-height:100px;background:#e8e8e8}
+.project-cover:has(img[hidden]){aspect-ratio:16/10}
+.project-cover img{display:block;width:100%;height:auto}
+.project-card-body{padding:18px}
+.project-card-body h2{font-size:18px;margin:12px 0 6px;overflow-wrap:anywhere}
+.project-card-body p{margin:0;overflow-wrap:anywhere}
+.project-flags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.project-flags .muted{font-size:12px}
+.project-badge{display:inline-block;font-size:12px;border:1px solid #ddd;border-radius:20px;padding:3px 9px;background:#fff}
+.project-badge.published{color:#1e683b;background:#eff8f0;border-color:#d5e6d7}
+.project-badge.coming-soon{color:#755900;background:#fff6d9;border-color:#f0dfad}
+.project-badge.hidden{color:#4f4f4f;background:#eee}
+.project-card-foot{border-top:1px solid #eee;display:flex;gap:8px;justify-content:space-between;align-items:center;padding:10px 16px}
+.project-card-foot button{padding:4px 9px;font-size:13px}
+.project-drag{cursor:grab;touch-action:none;border:0;background:#f4f4f4}
+.project-drag:active{cursor:grabbing}
+.project-empty{border:1px dashed #bbb;border-radius:6px;padding:52px 20px;text-align:center;color:#666}
+.project-back{border:0;background:transparent;color:#686868;padding:4px 0;margin-bottom:20px;font-size:14px}
+#project-settings{display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,320px);gap:28px}
+.project-panel{padding:26px;background:#fff;border:1px solid #ddd;border-radius:7px;margin-bottom:24px;min-width:0}
+.project-panel h2{font-size:20px;margin:0 0 16px}
+.project-panel h3{font-size:15px;margin:0 0 10px}
+.project-panel hr{border:0;border-top:1px solid #eee;margin:22px 0}
+.project-field{display:block;font-size:14px;font-weight:500;margin-bottom:18px}
+.project-field>span{display:block;margin-bottom:8px}
+.project-field:last-child{margin-bottom:0}
+.project-panel input,.project-panel select,.project-panel textarea{font-size:15px}
+.project-field:has(+.project-address){margin-bottom:4px}
+.project-address{color:#686868;font-size:14px;margin-bottom:18px;overflow-wrap:anywhere}
+.project-thumb-preview{width:100%;height:auto;display:block;background:#eee;border-radius:4px;margin-bottom:10px}
+.project-thumb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-6px 0 20px}
+.project-thumb-actions button{font-size:13px;padding:7px 10px}
+.project-live{display:flex;align-items:center;gap:8px;border-top:1px solid #eee;padding-top:14px;margin:18px 0 0;color:#686868;font-size:14px}
+.project-status-description{margin:-5px 0 16px}
+#project-dialog label{margin-bottom:16px}
+#project-error{color:#9c2424}
+#project-error:empty{display:none}
+@media(min-width:1500px){.project-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1100px){
+ .workspace{grid-template-columns:205px minmax(0,1fr)}
+ .workspace>.editor{padding:32px 24px}
+ .sidebar{padding-inline:16px}
+ .project-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:860px){
+ #project-settings{grid-template-columns:minmax(0,1fr);gap:0}
+ .project-settings-side{grid-row:1}
+ .project-card-foot{padding-inline:10px;flex-wrap:wrap}
+}
+@media(max-width:700px){
+ .workspace{display:block}
+ .sidebar{height:auto;max-height:none;position:static;padding:10px 14px;border:0;border-bottom:1px solid #ddd}
+ #studio-nav,#studio-nav #pages{display:flex;gap:4px;overflow:visible}
+ #studio-nav{overflow:auto}
+ #studio-nav #pages{padding:0;border:0}
+ #studio-nav button{white-space:nowrap;padding:8px;font-size:13px}
+ .workspace>.editor{padding:28px 14px}
+ .project-heading h1,#project-back:not([hidden])+.editor-heading h1{font-size:28px}
+ .project-cards{gap:12px}
+ .project-card-body{padding:12px}
+ .project-card-body h2{font-size:16px}
+ .project-stats{gap:clamp(12px,5vw,30px)}
+ .project-panel{padding:18px}
+}

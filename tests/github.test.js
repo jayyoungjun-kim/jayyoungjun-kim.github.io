@@ -12,6 +12,8 @@ function transport(race=false) {
     if(path==='/git/ref/heads/master')result={object:{sha}};
     else if(path===`/git/commits/${sha}`)result={tree:{sha:'c'.repeat(40)}};
     else if(path==='/contents/info.html')result={type:'file',encoding:'base64',size:10,sha:fileSha,content:toBase64(new TextEncoder().encode('old'))};
+    else if(path==='/contents/index.html')result={type:'file',encoding:'base64',size:10,sha:'home-sha',content:toBase64(new TextEncoder().encode('old home'))};
+    else if(path==='/contents/work.html')result={type:'file',encoding:'base64',size:10,sha:fileSha,content:toBase64(new TextEncoder().encode('old project'))};
     else if(path==='/git/trees')result={sha:'d'.repeat(40)};
     else if(path==='/git/commits')result={sha:'e'.repeat(40)};
     else if(path==='/git/refs/heads/master') { if(race)return Response.json({}, {status:422}); result={}; }
@@ -34,6 +36,18 @@ test('stale file or concurrent branch advance never overwrites someone else',asy
   const race=transport(true);
   await assert.rejects(new GitHub(env,race.fetch).publish({page:'info.html',source:'new',baseSha:fileSha}),{status:409});
   assert.equal(race.calls.at(-1).body.force,false);
+});
+test('taking a project offline updates the home card and deletes the detail in one tree',async()=>{
+  const input={page:'work.html',baseSha:fileSha,deleting:true,home:{baseSha:'home-sha',source:'TBU home'}};
+  const mock=transport();
+  await new GitHub(env,mock.fetch).publish(input);
+  assert.deepEqual(mock.calls.find(call=>call.path==='/git/trees').body.tree,[
+    {path:'index.html',mode:'100644',type:'blob',content:'TBU home'},
+    {path:'work.html',mode:'100644',type:'blob',sha:null},
+  ]);
+  const stale=transport();
+  await assert.rejects(new GitHub(env,stale.fetch).publish({...input,home:{...input.home,baseSha:'stale'}}),{status:409});
+  assert.ok(stale.calls.every(call=>call.method==='GET'));
 });
 test('does not publish arbitrary repository paths or delete core pages',async()=>{
   for(const path of ['../index.html','.github/workflows/deploy.yml','css/style.css','server/auth.js','admin/index.html'])assert.equal(isPage(path),false);

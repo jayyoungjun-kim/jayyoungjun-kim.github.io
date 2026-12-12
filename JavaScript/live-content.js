@@ -25,7 +25,7 @@
     for(const n of next.querySelectorAll('script,noscript'))n.remove();
     for(const n of next.querySelectorAll('*'))for(const attr of [...n.attributes]){
      const pictureAsset=attr.name==='srcset'&&n.tagName==='SOURCE'&&n.parentElement?.tagName==='PICTURE'&&
-      /^\/assets\/uploads\/[a-f0-9-]{36}\.(webp|jpg)$/.test(attr.value);
+      /^\/assets\/uploads\/[a-f0-9-]{36}\.(?:png|jpg|gif|webp)(?:[?#].*)?$/.test(attr.value);
      if(attr.name.startsWith('on'))n.removeAttribute(attr.name);
      else if(pictureAsset||['src','poster','href'].includes(attr.name)){
       const target=new URL(attr.value,location.origin+'/');

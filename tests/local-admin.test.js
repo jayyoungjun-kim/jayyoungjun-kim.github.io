@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { BrowserStore } from '../lib/storage.js';
 import { LocalAdmin } from '../lib/service.js';
 import { GitHub } from '../lib/github.js';
+import { homeProjects } from '../lib/projects.js';
 const repository={GITHUB_OWNER:'jayyoungjun-kim',GITHUB_REPO:'jayyoungjun-kim.github.io',GITHUB_BRANCH:'master'};
 const site='https://jayyoungjun-kim.github.io';
 const publishedPdf = 'assets/uploads/00000000-0000-4000-8000-000000000001.pdf';
@@ -25,7 +26,17 @@ async function fixture() {
   const writes=[];
   const github={env:{},async connect(){return{login:'jayyoungjun-kim'};},async file(page){assert.ok(files.has(page));return structuredClone(files.get(page));},async optionalFile(page){return files.has(page)?structuredClone(files.get(page)):null;},
     async pages(){return{head:{sha:'a'.repeat(40)},pages:[...files].map(([path,f])=>({path,sha:f.sha}))};},
-    async publish(input){assert.equal(files.get(input.page)?.sha||null,input.baseSha);writes.push(input);files.set(input.page,{source:input.source,sha:'newsha'});return{sha:'f'.repeat(40)};},
+    async publish(input){
+      assert.equal(files.get(input.page)?.sha||null,input.baseSha);
+      writes.push(input);
+      if(input.home){
+        assert.equal(files.get('index.html').sha,input.home.baseSha);
+        files.set('index.html',{source:input.home.source,sha:'home-'+writes.length});
+      }
+      if(input.deleting)files.delete(input.page);
+      else files.set(input.page,{source:input.source,sha:'detail-'+writes.length});
+      return{sha:'f'.repeat(40)};
+    },
     async request(route) {
       if (route === `/contents/${publishedPdf}?ref=${repository.GITHUB_BRANCH}`) {
         return { type: 'file', path: publishedPdf };
@@ -93,6 +104,97 @@ test('new projects stay local and dirty field edits do not mis-target block oper
   const home=await admin.request('/api/page?page=index.html');
   const updated=await admin.request('/api/block?page=index.html',{method:'POST',body:{...home,changes:{[home.fields[0].id]:'Long changed page title'},operation:{id:home.blocks[1].id,action:'duplicate'}}});
   assert.equal(updated.blocks[1].label,updated.blocks[2].label);
+});
+
+test('project status publishes only the correct surfaces and retains private detail for reopening',async()=>{
+  const {admin,store,files,writes,github}=await fixture();
+  const original=files.get('index.html').source;
+  github.media=async()=>({files:[...new Set([...original.matchAll(/\/assets\/uploads\/([a-f0-9-]+\.(?:png|jpg|gif|webp))/g)].map(m=>m[1]))]
+    .map(name=>({path:'assets/uploads/'+name}))});
+  const projectPage='status-example.html';
+  const open=()=>admin.request('/api/project?page='+projectPage);
+  const save=(data,project,changes={})=>admin.request('/api/draft?page='+projectPage,{method:'POST',body:{...data,project,changes}});
+  const publish=data=>admin.request('/api/publish?page='+projectPage,{method:'POST',body:data});
+  const card=()=>homeProjects(files.get('index.html').source).cards.find(row=>row.page===projectPage)?.project;
+  await admin.request('/api/projects',{method:'POST',body:{page:projectPage,title:'Status & Example'}});
+  let data=await open();
+  assert.equal(data.project.status,'draft');
+  assert.equal(data.liveStatus,null);
+  const detail=data.fields.find(field=>field.label==='project header body kr');
+  const upload=()=>admin.request('/api/uploads',{method:'POST',body:new Blob([Uint8Array.of(255,216,255,0)],{type:'image/jpeg'})});
+  const [desktop,mobile,privateFile]=await Promise.all([upload(),upload(),upload()]);
+  const meta=data.fields.find(field=>field.label==='og:image · content');
+  data=await save(data,{...data.project,status:'coming-soon',statusNote:'곧 공개 <예정>',thumbnail:desktop.url,mobileThumbnail:mobile.url},
+    {[detail.id]:'공개 전 상세 설명',[meta.id]:privateFile.url});
+  assert.equal(files.get('index.html').source,original);
+  const backup=await admin.request('/api/backup?page='+projectPage,{method:'POST',body:data});
+  assert.equal(backup.uploads.length,3);
+  await publish(data);
+  assert.equal(files.has(projectPage),false);
+  assert.equal(card().status,'coming-soon');
+  assert.equal(card().statusNote,'곧 공개 <예정>');
+  assert.equal(card().mobileThumbnail,mobile.url);
+  assert.deepEqual(writes[0].assets.map(a=>a.path).sort(),[desktop.url,mobile.url].map(url=>url.slice(1)).sort());
+  assert.equal((await open()).projectApplied,true);
+  assert.match((await store.get('drafts',projectPage)).source,/공개 전 상세 설명/);
+  github.media=async()=>({files:[desktop.url,mobile.url].map(url=>({path:url.slice(1)}))});
+
+  data=await open();
+  await publish(await save(data,{...data.project,status:'published'}));
+  assert.equal(card().status,'published');
+  assert.equal(card().statusNote,'');
+  assert.match(files.get(projectPage).source,/공개 전 상세 설명/);
+  assert.deepEqual(writes[1].assets.map(a=>a.path),[privateFile.url.slice(1)]);
+  assert.equal(await store.get('drafts',projectPage),null);
+
+  data=await open();
+  await publish(await save(data,{...data.project,status:'hidden'}));
+  assert.equal(card(),undefined);
+  assert.equal(files.has(projectPage),false);
+  assert.equal((await open()).project.status,'hidden');
+  assert.match((await open()).source,/공개 전 상세 설명/);
+});
+
+test('existing linkless TBU cards can be edited and reject a conflicting HOME card change',async()=>{
+  const {admin,files,writes}=await fixture();
+  const page='29cm-product-list.html', url='/api/project?page='+page;
+  const data=await admin.request(url);
+  assert.equal(data.project.status,'coming-soon');
+  assert.equal(data.baseSha,null);
+  assert.ok((await admin.request('/api/projects')).projects.some(p=>p.page===page&&p.title==='29CM Product List'));
+  const saved=await admin.request('/api/draft?page='+page,{method:'POST',body:{...data,project:{...data.project,status:'hidden'}}});
+  files.get('index.html').source=files.get('index.html').source.replace('alt="29CM Product List"','alt="Externally edited"');
+  assert.equal((await admin.request(url)).conflict,true);
+  await assert.rejects(admin.request('/api/publish?page='+page,{method:'POST',body:saved}),{status:409});
+  assert.equal(writes.length,0);
+});
+
+test('v2 project edits preserve home tags and their year-based order',async()=>{
+  const {admin,files,github}=await fixture();
+  const home=files.get('index.html').source;
+  github.media=async()=>({files:[{path:'assets/uploads/8d8b1e66-5f6d-5db8-b4b8-a2e506875dea.jpg'}]});
+  const page='29cm-product-list.html';
+  const product=await admin.request('/api/project?page='+page);
+  assert.equal(product.project.tags,'App, E-commerce');
+  assert.equal(product.project.sortYear,'2023');
+  const data=await admin.request('/api/draft?page='+page,{method:'POST',body:{...product,project:{...product.project,status:'published'}}});
+  await admin.request('/api/publish?page='+page,{method:'POST',body:data});
+  const html=files.get('index.html').source;
+  assert.match(html,/href="29cm-product-list.html"><div class="main-content-thumbnail">/);
+  const updated=homeProjects(html).cards.find(card=>card.page===page).project;
+  assert.equal(updated.tags,'App, E-commerce');
+  assert.equal(updated.sortYear,'2023');
+  assert.match(files.get(page).source,/class="project-container" data-project-category="product"/);
+  assert.equal(homeProjects(html).cards.length,homeProjects(home).cards.length);
+
+  const target='coinone-home.html';
+  const moved=await admin.request('/api/project-order',{method:'POST',body:{page,target,position:'after'}});
+  assert.equal(files.get('index.html').source,html);
+  const {projects,homeDraft}=await admin.request('/api/projects');
+  assert.equal(homeDraft,true);
+  assert.equal(projects.findIndex(p=>p.page===page),projects.findIndex(p=>p.page===target)+1);
+  const ordered=homeProjects(moved.source).cards.find(card=>card.page===page).project;
+  assert.equal(ordered.sortYear,'2020');
 });
 test('connection verifies GitHub account and refuses another user',async()=>{
   const calls=[];

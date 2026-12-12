@@ -13,6 +13,7 @@ const button=(text,fn,cls='')=>{const b=el('button',cls,text);b.type='button';b.
 const names={participants:'참여자 목록',participant:'참여자',navigation:'프로젝트 연결',projectLink:'프로젝트 연결',category:'카테고리',card:'작업',aboutGroup:'섹션',infoGroup:'섹션',aboutItem:'소개',infoItem:'내용',news:'소식',detail:'섹션',part:'내용',fixed:'기본 정보',settings:'설정'};
 export function fieldLabel(f){
  if(f.attribute==='alt')return '이미지 설명';if(f.attribute==='poster')return '영상 표지 이미지';
+ if(f.attribute==='srcset')return '모바일 썸네일 주소';
  if(f.url)return f.type==='meta'?(f.label.includes('image')?'공유 이미지':'공유 주소'):f.tag==='a'?'연결 주소':f.tag==='iframe'?'YouTube · Vimeo 임베드 주소':['source','video'].includes(f.tag)?'영상 주소':'이미지 주소';
  if(f.newsTitle&&f.locale)return f.locale==='en'?'제목 · English':'제목 · 한국어';
  const l=f.label;

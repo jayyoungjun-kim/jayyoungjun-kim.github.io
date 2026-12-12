@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://accounts.google.com/gsi/ https://jay-portfolio-admin-auth.jay-portfolio-content-admin.workers.dev 'self'; style-src 'self' 'unsafe-inline' https:; img-src https: data: blob:; font-src https:; media-src https: blob:; frame-src 'self' blob: https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self' https://jayyoungjun-kim.github.io; form-action 'none'">
   <title>콘텐츠 관리 — Jay Youngjun Kim</title>
-  <link rel="stylesheet" href="./admin.css">
+  <link rel="stylesheet" href="./admin.css?v=668c73d41147">
 </head>
 <body>
   <header class="topbar"><a class="brand" href="./">J<span>콘텐츠 관리</span></a><div class="top-actions"><a href="../index.html" target="_blank" rel="noopener">홈페이지 ↗</a><span id="account"></span><button id="logout" hidden>로그아웃</button></div></header>
@@ -21,22 +21,37 @@
     <p class="login-note">초안과 선택한 파일은 <strong>이 브라우저에만</strong> 저장됩니다.<br>브라우저 데이터 삭제 시 사라지므로 초안 백업을 보관하세요.<br>발행한 변경사항은 공개 GitHub 저장소에 기록됩니다.</p>
   </main>
   <main id="workspace" class="workspace" hidden>
-    <aside class="sidebar"><div class="sidebar-heading"><h2>페이지</h2><button id="new-project">+ 새 프로젝트</button></div><label class="search-label">페이지 검색<input id="page-search" type="search" placeholder="이름으로 찾기"></label><nav id="pages" aria-label="편집할 페이지"></nav><button id="media-library" class="history-button">이미지 · 영상 보관함</button><button id="history" class="history-button">수정 이력 ↗</button></aside>
+    <aside class="sidebar"><nav id="studio-nav" aria-label="콘텐츠 관리"><button id="projects-nav">프로젝트 <span id="project-count"></span></button><div id="pages"></div><button id="media-library">미디어 라이브러리</button><button id="history">수정 이력 ↗</button></nav></aside>
     <section class="editor" aria-label="콘텐츠 편집">
-      <div class="editor-heading"><div><p id="page-path" class="eyebrow">페이지를 선택하세요</p><h1 id="page-title">콘텐츠 편집</h1><p id="draft-status" class="muted"></p></div><div class="actions"><button id="undo-structure" disabled title="최근 구성 변경 10단계까지 되돌리기">구성 되돌리기</button><button id="preview" disabled>미리보기</button><button id="save" disabled>초안 저장</button><button id="publish" class="primary" disabled>발행</button></div></div>
+      <section id="project-dashboard" hidden aria-labelledby="projects-heading">
+        <div class="project-heading"><h1 id="projects-heading">프로젝트</h1><button id="new-project" class="primary">+ 새 프로젝트</button></div>
+        <div id="project-stats" class="project-stats"></div>
+        <div class="project-toolbar">
+          <input id="project-search" type="search" placeholder="프로젝트 검색" aria-label="프로젝트 검색">
+          <select id="project-filter" aria-label="공개 상태"><option value="">모든 상태</option><option value="published">공개</option><option value="coming-soon">TBU</option><option value="draft">임시저장</option><option value="hidden">비공개</option></select>
+          <button id="project-order-review" hidden>HOME 초안 확인 ↗</button>
+        </div>
+        <div id="project-cards" class="project-cards"></div>
+        <p id="project-empty" class="project-empty" hidden>조건에 맞는 프로젝트가 없습니다.</p>
+      </section>
+      <div id="page-editor" hidden>
+      <button id="project-back" class="project-back" hidden>← 프로젝트 목록</button>
+      <div class="editor-heading"><div><p id="page-path" class="eyebrow">페이지를 선택하세요</p><h1 id="page-title">콘텐츠 편집</h1><p id="draft-status" class="muted"></p></div><div class="actions"><button id="undo-structure" disabled title="최근 구성 변경 10단계까지 되돌리기">구성 되돌리기</button><button id="preview" disabled>미리보기</button><button id="save" disabled>임시저장</button><button id="publish" class="primary" disabled>사이트에 반영 ↗</button></div></div>
       <div id="conflict" class="warning" hidden>GitHub의 원본이 변경되었습니다. 초안을 덮어쓰지 않았습니다. 초안을 백업하고 최신 원본과 비교한 뒤 다시 편집해 주세요.<div><button id="remote-preview">최신 원본 보기 ↗</button></div></div>
-      <div class="sync-strip"><span id="sync-status" role="status">로그인 후 자동 동기화</span><button id="sync-now">지금 동기화</button></div><div class="editor-controls"><div id="tabs" class="tabs" role="tablist" aria-label="편집 화면"><button role="tab" aria-selected="true" data-tab="content">화면 편집</button><button role="tab" aria-selected="false" data-tab="settings">페이지 설정</button></div><label class="field-search-label"><span class="sr-only">내용 검색</span><input id="field-search" type="search" placeholder="내용 검색"></label></div>
+      <div id="sync-strip" class="sync-strip"><span id="sync-status" role="status">로그인 후 자동 동기화</span><button id="sync-now">지금 동기화</button></div><div class="editor-controls"><div id="tabs" class="tabs" role="tablist" aria-label="편집 화면"><button role="tab" aria-selected="false" data-tab="project" hidden>프로젝트 정보</button><button role="tab" aria-selected="true" data-tab="content">화면 편집</button><button role="tab" aria-selected="false" data-tab="settings">페이지 설정</button></div><label id="field-search-label" class="field-search-label"><span class="sr-only">내용 검색</span><input id="field-search" type="search" placeholder="내용 검색"></label></div>
+      <div id="project-settings" hidden></div>
       <div id="fields" class="fields"><p class="empty">왼쪽에서 편집할 페이지를 선택하세요.</p></div>
-      <div class="editor-footer"><span>초안은 이 브라우저에 저장됩니다. 발행 전에는 홈페이지가 바뀌지 않습니다.</span><div><button id="export-draft" disabled>초안 백업</button><button id="discard" disabled>초안 버리기</button><button id="unpublish" class="danger" hidden>페이지 내리기</button></div></div>
+      <div class="editor-footer"><span>초안은 이 브라우저에 저장됩니다. 발행 전에는 홈페이지가 바뀌지 않습니다.</span><div><button id="export-draft" disabled>초안 백업</button><button id="discard" disabled>초안 버리기</button><button id="delete-project" class="danger" hidden>프로젝트 삭제</button></div></div>
+      </div>
     </section>
   </main>
   <dialog id="preview-dialog"><div class="dialog-heading"><div><h2>발행 전 미리보기</h2><p>분석 태그와 스크립트·영상 임베드는 실행하지 않습니다.</p></div><div><button id="mobile-preview">모바일 폭</button><button data-close="preview-dialog">닫기</button></div></div><div class="preview-stage"><iframe id="preview-frame" title="콘텐츠 미리보기" sandbox=""></iframe></div></dialog>
-  <dialog id="project-dialog"><form id="project-form"><h2>새 프로젝트</h2><p>기존 프로젝트의 레이아웃을 복제해 이 브라우저의 초안으로 만듭니다.</p><label>프로젝트 제목<input name="title" required maxlength="180"></label><label>페이지 주소<input name="slug" required pattern="[a-z0-9][a-z0-9-]{0,79}" placeholder="new-project"><small>영문 소문자·숫자·하이픈을 사용하세요. 뒤에 .html이 붙습니다.</small></label><label>레이아웃으로 사용할 프로젝트<select name="template" required></select></label><p class="muted">복제한 본문·이미지·이전/다음 링크를 확인한 뒤 발행하세요. 홈 카드에는 자동으로 추가되지 않습니다.</p><div class="actions"><button type="button" data-close="project-dialog">취소</button><button class="primary" type="submit">초안 만들기</button></div></form></dialog>
+  <dialog id="project-dialog"><form id="project-form"><h2>새 프로젝트</h2><label>프로젝트 제목<input name="title" required maxlength="180"></label><label>페이지 주소<input name="slug" required pattern="[a-z0-9][a-z0-9\-]{0,79}" placeholder="new-project"><small>영문 소문자·숫자·하이픈을 사용하세요. 뒤에 .html이 붙습니다.</small></label><label>상세 페이지 시작 방식<select name="template"></select></label><p id="project-error" role="alert"></p><div class="actions"><button type="button" data-close="project-dialog">취소</button><button class="primary" type="submit">초안 만들기</button></div></form></dialog>
   <dialog id="section-dialog"><form id="section-form"><p class="eyebrow">ADD SECTION</p><h2 id="section-dialog-title">새 섹션 추가</h2><label>구성 유형<select id="section-type"></select></label><label>제목<input id="section-name" maxlength="180" placeholder="예: 경력, 연락처, 프로젝트 배경"></label><p class="muted">기존 홈페이지 스타일에 맞는 빈 구성이 추가됩니다. 내용과 파일을 채운 뒤 발행하세요.</p><div class="actions"><button type="button" data-close="section-dialog">취소</button><button type="submit" class="primary">추가하기</button></div></form></dialog>
   <dialog id="confirm-dialog"><h2 id="confirm-title"></h2><p id="confirm-message"></p><div class="actions"><button id="confirm-no">취소</button><button id="confirm-yes" class="primary">확인</button></div></dialog>
   <dialog id="media-dialog"><div class="dialog-heading"><div><h2>이미지 · 영상 보관함</h2><p>업로드한 이미지와 영상을 찾아 재사용하세요. 보관함에서 업로드하면 GitHub에 바로 저장됩니다.</p></div><button data-close="media-dialog">닫기</button></div><div class="media-controls"><input id="media-search" type="search" placeholder="파일 이름으로 검색" aria-label="미디어 검색"><select id="media-kind" aria-label="파일 종류"><option value="all">전체</option><option value="image">이미지</option><option value="video">영상</option></select><button id="media-upload" class="primary">+ 이미지 · 영상 업로드</button></div><p class="muted">영상은 MP4 · 파일당 8MB까지 업로드할 수 있습니다. 영상은 원본 화질과 소리를 유지합니다.</p><p id="media-status" role="status"></p><div id="media-grid" class="media-grid"></div></dialog>
   <input id="media-files" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4" multiple hidden>
   <input id="file-upload"  type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4" hidden>
-  <script defer src="./app.bundle.js"></script>
+  <script defer src="./app.bundle.js?v=60b6dafa7cee"></script>
 </body>
 </html>

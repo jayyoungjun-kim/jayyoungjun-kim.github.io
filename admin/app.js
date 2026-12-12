@@ -7,10 +7,13 @@ import { REPOSITORY, SITE_ORIGIN, GOOGLE_CLIENT_ID, API_ORIGIN } from './config.
 import { renderSectionEditor, revealSection } from './section-editor.js';
 import { templateNames } from '../lib/sections.js';
 import { GoogleAdmin } from '../lib/google-service.js';
+import { renderProjectList, renderProjectSettings, statuses } from './projects.js';
+import { disposeVisualCanvas } from './visual-canvas.js';
 const service = new GoogleAdmin(REPOSITORY, SITE_ORIGIN, API_ORIGIN);
 
 const $ = id => document.getElementById(id);
 let token = false, pages = [], current = null, changes = {}, activeTab = 'content', busy = false, uploadField;
+let catalog = null, projectChanges = {}, projectUpload;
 let pollingTimer,liveSync,lastSiteCSS='',syncEpoch=0;
 const objectURLs = new Set();
 const names = { 'index.html': 'HOME', 'about.html': 'ABOUT', 'info.html': 'INFO', 'JavaScript/script.js': '홈 영어 소개' };
@@ -18,18 +21,26 @@ const core = path => path in names;
 
 
 function notice(message, error = false) { $('notice').textContent = message; $('notice').className = error ? 'error' : ''; }
-function dirty() { return Object.keys(changes).length > 0; }
+function dirty() { return Object.keys(changes).length > 0 || Object.keys(projectChanges).length > 0; }
+const projectValue = () => current?.project ? {...current.project,...projectChanges} : null;
+function setProjectField(key, value) {
+  if (value === current.project[key]) delete projectChanges[key];
+  else projectChanges[key] = value;
+  if (key === 'title') $('page-title').textContent = value || current.project.title;
+  updateButtons();
+}
 function updateButtons() {
   const disabled = busy || !token || !current;
   for (const id of ['save', 'preview', 'export-draft']) $(id).disabled = disabled;
+  $('undo-structure').hidden=activeTab==='project';
   $('undo-structure').disabled=disabled||!current?.undoAvailable;
   $('save').disabled=disabled||!dirty();
-  $('publish').disabled = disabled || (!dirty() && !current?.revision) || current?.conflict;
+  $('publish').disabled = disabled || (!dirty() && (!current?.revision || current.projectApplied)) || current?.conflict;
+  $('delete-project').hidden = !current?.project;
+  $('delete-project').disabled = disabled || current?.conflict;
   $('discard').disabled = disabled || !current?.revision;
-  $('unpublish').hidden = !current || core(current.page) || !current.baseSha;
-  $('unpublish').disabled = disabled || current?.conflict || !!current?.revision || dirty();
-  $('unpublish').title = '저장한 초안과 미저장 내용을 먼저 정리한 뒤 페이지를 내릴 수 있습니다.';
-  if (current) $('draft-status').textContent = dirty() ? '저장하지 않은 변경사항이 있습니다.' : current.revision ?
+  if (current) $('draft-status').textContent = dirty() ? '저장하지 않은 변경사항이 있습니다.' : current.projectApplied ?
+    '상세 편집 내용은 이 브라우저에 보관 중입니다.' : current.revision ?
     `이 브라우저의 초안 · ${new Date(current.updatedAt).toLocaleString('ko-KR')}` : '현재 발행된 내용';
 }
 async function run(fn) {
@@ -41,7 +52,7 @@ async function run(fn) {
   const controls = [...document.querySelectorAll('#workspace button, #workspace input, #workspace textarea, #project-dialog button')];
   const disabled = controls.map(el => el.disabled);
   controls.forEach(el => el.disabled = true);
-  try { await fn(); } catch (e) { notice(e.message || '요청을 완료하지 못했습니다.', true); if($('media-dialog').open)$('media-status').textContent=e.message; }
+  try { await fn(); } catch (e) { notice(e.message || '요청을 완료하지 못했습니다.', true); if($('media-dialog').open)$('media-status').textContent=e.message; if($('project-dialog').open)$('project-error').textContent=e.message; }
   finally { busy = false; $('media-dialog').inert=false; $('workspace').inert = false; $('project-form').inert = false; $('logout').disabled = false; controls.forEach((el, i) => el.disabled = disabled[i]); updateButtons(); }
 }
 async function api(path, options = {}) {
@@ -69,7 +80,7 @@ async function login(credential) {
       $('account').textContent = user.login;
       $('login').hidden = true; $('workspace').hidden = false; $('logout').hidden = false;refreshSidebar?.();
       await loadPages();
-      if (!current) await openPage('index.html');
+      if (!current) await showProjects();
       notice('로그인 유지 중 · 새로고침해도 로그인 상태가 유지됩니다. 초안은 이 브라우저에 저장됩니다.');
       startSync();
     } catch (e) { showLogin(); throw e; }
@@ -98,7 +109,25 @@ async function syncRemote(){
  try{
   const result=await api('/api/pages');
   if(!token||busy||epoch!==syncEpoch||selected!==current||document.body.classList.contains('block-sorting')||document.querySelector('dialog[open]'))return;
-  const decision=syncDecision(current,changes,result.pages);
+  const changed=path=>pages.find(p=>p.path===path)?.sha!==result.pages.find(p=>p.path===path)?.sha;
+  const listChanged=JSON.stringify(result.pages)!==JSON.stringify(pages);
+  if (current?.project && (changed('index.html') || changed(current.page) || current.conflict)) {
+    const latest=await api('/api/project?page='+encodeURIComponent(current.page)).catch(error=>{
+      if(error.status===404)return null;
+      throw error;
+    });
+    if(!token||busy||epoch!==syncEpoch||selected!==current||document.querySelector('dialog[open]'))return;
+    if(!latest&&!dirty()) { await showProjects();return; }
+    const remoteChanged=!latest||current.baseSha!==latest.baseSha||JSON.stringify(current.baseCard)!==JSON.stringify(latest.baseCard);
+    if(latest?.conflict || remoteChanged&&dirty()) {
+      current.conflict=true;
+      $('conflict').hidden=false;
+      updateButtons();
+    } else if (!dirty()&&(remoteChanged||current.conflict)) {
+      showPageData(latest,activeTab);
+    }
+  }
+  const decision=current?.project?'none':syncDecision(current,changes,result.pages);
   const introChanged=pages.find(p=>p.path==='JavaScript/script.js')?.sha!==result.pages.find(p=>p.path==='JavaScript/script.js')?.sha;
   if(decision==='conflict'){
    current.conflict=true;$('conflict').hidden=false;updateButtons();
@@ -112,11 +141,15 @@ async function syncRemote(){
    $('conflict').hidden=!current.conflict;renderFields();updateButtons();
    $('sync-status').textContent='최신 변경을 반영했습니다 · '+new Date().toLocaleTimeString('ko-KR');
   }else{
-   if(current?.conflict){current.conflict=false;$('conflict').hidden=true;updateButtons();}
+   if(current?.conflict&&!current.project){current.conflict=false;$('conflict').hidden=true;updateButtons();}
    if(introChanged&&current?.page==='index.html'&&!dirty()&&!current.revision)renderFields();
    $('sync-status').textContent='자동 동기화 · '+new Date().toLocaleTimeString('ko-KR');
   }
   pages=result.pages;renderPages();
+  if(!current&&listChanged){
+    const next=await api('/api/projects');
+    if(token&&!busy&&!current&&epoch===syncEpoch){catalog=next;renderProjects();}
+  }
   try{
    const response=await fetch(SITE_ORIGIN+'/css/style.css',{cache:'no-store',credentials:'omit'});
    if(response.ok){const css=await response.text();if(token&&epoch===syncEpoch&&css!==lastSiteCSS){lastSiteCSS=css;updateCanvasStyles(css);}}
@@ -129,42 +162,92 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 async function loadPages() { pages = (await api('/api/pages')).pages; renderPages(); }
 function renderPages() {
   $('pages').replaceChildren();
-  const search = $('page-search').value.toLowerCase();
-  for (const isCore of [true, false]) {
-    const heading = document.createElement('p'); heading.className = 'group-name'; heading.textContent = isCore ? '기본 페이지' : '프로젝트'; $('pages').append(heading);
-    const list = pages.filter(p => core(p.path) === isCore && `${names[p.path] || ''} ${p.path}`.toLowerCase().includes(search));
-    list.sort((a,b) => isCore ? Object.keys(names).indexOf(a.path) - Object.keys(names).indexOf(b.path) : a.path.localeCompare(b.path));
-    for (const page of list) {
-      const b = document.createElement('button'); b.className = current?.page === page.path ? 'active' : '';
-      b.textContent = names[page.path] || page.path.replace('.html','').replaceAll('-',' ');
-      if (page.draft) { const dot = document.createElement('span'); dot.className = 'draft-dot'; dot.textContent = page.newPage ? '새 초안' : '초안'; b.append(dot); }
-      b.onclick = () => run(async () => { if (await leavePage()) await openPage(page.path); }); $('pages').append(b);
-    }
+  $('projects-nav').classList.toggle('active',!current||!!current.project);
+  for (const [path,name] of Object.entries(names)) {
+    const page=pages.find(row=>row.path===path);
+    if(!page)continue;
+    const b = document.createElement('button'); b.className = current?.page === path ? 'active' : '';
+    b.textContent = name;
+    if (page.draft) { const dot = document.createElement('span'); dot.className = 'draft-dot'; dot.textContent = '초안'; b.append(dot); }
+    b.onclick = () => run(async () => { if (await leavePage()) await openPage(path); }); $('pages').append(b);
   }
 }
+function renderProjects() {
+  if(!catalog)return;
+  $('project-count').textContent=catalog.projects.length;
+  $('project-order-review').hidden=!catalog.homeDraft;
+  renderProjectList({
+    projects:catalog.projects,query:$('project-search').value,filter:$('project-filter').value,
+    grid:$('project-cards'),stats:$('project-stats'),empty:$('project-empty'),resolveImage:localImage,
+    open:page=>run(()=>openPage(page)),
+    move:(page,target,position)=>run(async()=>{
+      await api('/api/project-order',{method:'POST',body:{page,target,position}});
+      await loadPages();catalog=await api('/api/projects');renderProjects();
+      notice('프로젝트 순서를 HOME 초안에 저장했습니다. HOME에서 사이트에 반영할 수 있습니다.');
+    }),
+  });
+}
+async function showProjects() {
+  catalog=await api('/api/projects');
+  current=null;changes={};projectChanges={};
+  disposeVisualCanvas();
+  $('fields').replaceChildren();
+  $('project-dashboard').hidden=false;$('page-editor').hidden=true;
+  renderProjects();renderPages();updateButtons();
+}
+const returnToProjects=()=>run(async()=>{if(await leavePage())await showProjects();});
+$('projects-nav').onclick=returnToProjects;
+$('project-back').onclick=returnToProjects;
+$('project-search').oninput=renderProjects;
+$('project-filter').onchange=renderProjects;
+$('project-order-review').onclick=()=>run(()=>openPage('index.html'));
 async function leavePage() { return !dirty() || await confirmAction('저장하지 않은 변경사항', '저장하지 않은 내용을 버리고 이동할까요? 저장한 초안은 유지됩니다.', '이동'); }
-async function openPage(page) {
-  current = await api(`/api/page?page=${encodeURIComponent(page)}`); changes = {}; activeTab='content'; for(const tab of $('tabs').children)tab.setAttribute('aria-selected',String(tab.dataset.tab==='content')); $('field-search').value = '';
-  $('page-title').textContent = names[page] || current.title.replace(' — Jay Youngjun Kim', '');
-  $('page-path').textContent = page;
+async function openPage(page, tab) {
+  const route=core(page)?'page':'project';
+  showPageData(await api(`/api/${route}?page=${encodeURIComponent(page)}`),tab);
+}
+function selectTab(tab) {
+  activeTab=tab;
+  for(const button of $('tabs').children)button.setAttribute('aria-selected',String(button.dataset.tab===tab));
+  renderFields();updateButtons();
+}
+function showPageData(data,tab=data.project?'project':'content') {
+  current=data; changes={}; projectChanges={}; $('field-search').value='';
+  $('page-title').textContent = data.project?.title || names[data.page] || current.title.replace(' — Jay Youngjun Kim', '');
+  $('page-path').textContent = data.page;
   $('conflict').hidden = !current.conflict;
-  renderPages(); renderFields(); updateButtons();
+  $('project-dashboard').hidden=true;$('page-editor').hidden=false;$('project-back').hidden=!data.project;
+  $('tabs').querySelector('[data-tab="project"]').hidden=!data.project;
+  renderPages();selectTab(tab);
 }
 const imageCache=new Map();
 async function localImage(path){
+ const address=new URL(path,SITE_ORIGIN);
+ if(!['http:','https:'].includes(address.protocol)||address.username||address.password)throw new Error('이미지 주소를 확인해 주세요.');
+ if(address.origin!==SITE_ORIGIN||!address.pathname.startsWith('/assets/uploads/'))return address.href;
  if(imageCache.has(path))return imageCache.get(path);
- try{const blob=await api('/api/uploads/'+path.split('/').pop());const url=URL.createObjectURL(blob);objectURLs.add(url);imageCache.set(path,url);return url;}catch{return new URL(path,SITE_ORIGIN).href;}
+ try{const blob=await api('/api/uploads/'+address.pathname.split('/').pop());const url=URL.createObjectURL(blob);objectURLs.add(url);imageCache.set(path,url);return url;}catch{return address.href;}
 }
 function renderFields(){if(!current)return;
+ const isProjectSettings=activeTab==='project';
+ $('project-settings').hidden=!isProjectSettings;
+ $('fields').hidden=isProjectSettings;$('field-search-label').hidden=isProjectSettings;
+ if(isProjectSettings){
+  disposeVisualCanvas();
+  renderProjectSettings($('project-settings'),{project:projectValue(),categories:current.categories,page:current.page,liveStatus:current.liveStatus,hasGrid:current.hasGrid,
+   set:setProjectField,resolveImage:localImage,upload:key=>{projectUpload=key;$('file-upload').accept='image/png,image/jpeg,image/gif,image/webp';$('file-upload').click();},
+   pick:key=>openMedia(key),editDetail:()=>selectTab('content')});
+  return;
+ }
  renderSectionEditor($('fields'),{current,changes,pages,siteOrigin:SITE_ORIGIN,localImage,api,
-  media:id=>openMedia(id),update:updateButtons,upload:id=>{uploadField=id;const f=current.fields.find(f=>f.id===id);$('file-upload').accept=isPDFLink(f)?'application/pdf':['video','source'].includes(f?.tag)&&f?.attribute!=='poster'?'video/mp4':f?.tag==='img'||f?.attribute==='poster'?'image/png,image/jpeg,image/gif,image/webp':'image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4';$('file-upload').click();},
+  media:id=>openMedia(id),update:updateButtons,upload:id=>{projectUpload=null;uploadField=id;const f=current.fields.find(f=>f.id===id);$('file-upload').accept=isPDFLink(f)?'application/pdf':(['video','source'].includes(f?.tag)&&!['poster','srcset'].includes(f?.attribute))?'video/mp4':f?.tag==='img'||['poster','srcset'].includes(f?.attribute)?'image/png,image/jpeg,image/gif,image/webp':'image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4';$('file-upload').click();},
   act:performStructure,add:openAdd,openIntro:()=>run(async()=>{if(await leavePage())await openPage('JavaScript/script.js');})},activeTab);
 }
 async function performStructure(operation){await run(async()=>{
  const section=current.sections.find(s=>s.id===operation.id);
  if(operation.action==='remove'&&!await confirmAction('섹션 삭제',`“${section?.title||'선택한 섹션'}”과 안의 내용을 초안에서 삭제할까요? 발행 전까지 홈페이지는 유지됩니다.`, '삭제'))return;
- current=await api(`/api/structure?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{...payload(),operation}});
- changes={};
+ current={...current,...await api(`/api/structure?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{...payload(),operation}})};
+ changes={};projectChanges={};
  if(operation.action==='add'){
  const title=operation.title||templateNames[operation.template];
  const candidates=current.sections.filter(s=>s.title===title);
@@ -177,12 +260,13 @@ function openAdd(parent,types,placement={}){addPlacement=placement;addParent=par
 $('section-form').onsubmit=e=>{e.preventDefault();const operation={...addPlacement,action:'add',parent:addParent,template:$('section-type').value,title:$('section-name').value};$('section-dialog').close();performStructure(operation);};
 $('undo-structure').onclick=()=>run(async()=>{
  if(dirty()&&!await confirmAction('구성 되돌리기','현재 편집 중인 문구와 마지막 구성 변경을 이전 상태로 되돌릴까요?','되돌리기'))return;
- current=await api(`/api/undo?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{...payload(),changes:{}}});changes={};await loadPages();renderFields();notice('마지막 구성 변경을 되돌렸습니다.');
+ current={...current,...await api(`/api/undo?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{...payload(),changes:{},project:current.project}})};changes={};projectChanges={};await loadPages();renderFields();notice('마지막 구성 변경을 되돌렸습니다.');
 });
-function payload() { return { revision: current.revision, draftId: current.draftId, baseSha: current.baseSha, changes }; }
+function payload() { return { revision: current.revision, draftId: current.draftId, baseSha: current.baseSha, changes,
+  ...(current.project&&{project:projectValue(),baseCard:current.baseCard}) }; }
 async function save() {
-  current = await api(`/api/draft?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: payload() });
-  changes = {}; await loadPages(); renderFields();
+  current = {...current,...await api(`/api/draft?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: payload() })};
+  changes = {};projectChanges={}; await loadPages(); renderFields();
 }
 function confirmAction(title, message, label = '확인') {
   return new Promise(resolve => {
@@ -199,21 +283,34 @@ $('logout').onclick = async () => {
   if (!await leavePage()) return;
   try{await service.logout();}catch(e){notice(e.message,true);return;}
   clearTimeout(pollingTimer);
-  current = null; changes = {}; pages = []; imageCache.clear(); $('preview-frame').srcdoc = ''; $('fields').replaceChildren(); $('pages').replaceChildren();
+  current = null; changes = {}; projectChanges={}; catalog=null; pages = []; imageCache.clear(); $('preview-frame').srcdoc = ''; $('fields').replaceChildren(); $('pages').replaceChildren();$('project-cards').replaceChildren();
   for (const u of objectURLs) URL.revokeObjectURL(u); objectURLs.clear(); showLogin(); notice('로그아웃했습니다.');
 };
-$('page-search').oninput = renderPages; $('field-search').oninput = renderFields;
-$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; activeTab = b.dataset.tab;
-  for (const tab of $('tabs').children) tab.setAttribute('aria-selected', String(tab === b)); renderFields(); };
+$('field-search').oninput = renderFields;
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if(b)selectTab(b.dataset.tab); };
 $('save').onclick = () => run(async () => { await save(); notice('초안을 저장했습니다. 홈페이지에는 아직 반영되지 않았습니다.'); });
 $('publish').onclick = () => run(async () => {
-  if (!await confirmAction('홈페이지에 발행', `${current.page}의 초안을 공개 홈페이지에 반영할까요? 변경사항과 업로드 파일은 공개 GitHub 저장소에 기록됩니다.`, '발행')) return;
+  const project=projectValue();
+  const message=project?`${project.title} · ${statuses[project.status].label}\n${statuses[project.status].description}`:
+    `${current.page}의 초안을 공개 홈페이지에 반영할까요? 변경사항과 업로드 파일은 공개 GitHub 저장소에 기록됩니다.`;
+  if (!await confirmAction('홈페이지에 반영',message,'반영')) return;
   if (dirty() || !current.revision) await save();
   const result = await api(`/api/publish?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: { revision: current.revision, draftId: current.draftId } });
-  notice(result.unchanged ? '발행된 내용과 같습니다.' : 'GitHub에 저장했습니다. 홈페이지에 실시간으로 반영하고 있습니다.');
+  notice(result.unchanged ? (project?'프로젝트 상태와 편집 내용을 저장했습니다.':'발행된 내용과 같습니다.') : 'GitHub에 저장했습니다. 홈페이지에 실시간으로 반영하고 있습니다.');
   if (result.cleanupPending) notice('GitHub 반영은 완료되었습니다. 초안 정리에 실패했으므로 수정 이력을 확인한 뒤 초안을 정리해 주세요.');
-  await loadPages(); await openPage(current.page);
+  await loadPages(); await openPage(current.page,activeTab);
   if (!result.unchanged) pollDeployment(result.sha, 0);
+});
+$('delete-project').onclick = () => run(async () => {
+  const title = projectValue().title;
+  if (!await confirmAction('프로젝트 삭제', `“${title}”의 홈 카드, 상세 페이지, 이 브라우저의 초안을 삭제할까요?`, '삭제')) return;
+  setProjectField('status','hidden');
+  await save();
+  const result=await api(`/api/publish?page=${encodeURIComponent(current.page)}`,{method:'POST',body:{
+    revision:current.revision,draftId:current.draftId,removeProject:true
+  }});
+  await loadPages();await showProjects();
+  notice(result.cleanupPending?'사이트에서 삭제했습니다. 브라우저 초안은 목록에서 확인해 주세요.':'프로젝트를 삭제했습니다.');
 });
 async function pollDeployment(sha, count) {
   clearTimeout(pollingTimer);
@@ -230,7 +327,6 @@ async function pollDeployment(sha, count) {
 }
 $('preview').onclick = () => run(async () => {
   const { html } = await api(`/api/preview?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: payload() });
-  for (const u of objectURLs) URL.revokeObjectURL(u); objectURLs.clear(); imageCache.clear();
   const doc = new DOMParser().parseFromString(html, 'text/html');
   await resolvePreviewUploads(doc, SITE_ORIGIN, localImage);
   $('preview-frame').srcdoc = '<!doctype html>' + doc.documentElement.outerHTML; $('preview-dialog').showModal();
@@ -238,37 +334,38 @@ $('preview').onclick = () => run(async () => {
 $('mobile-preview').onclick = () => { const mobile = $('preview-frame').classList.toggle('mobile'); $('mobile-preview').textContent = mobile ? '전체 폭' : '모바일 폭'; };
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => $(b.dataset.close).close();
 $('discard').onclick = () => run(async () => {
-  if (!await confirmAction('초안 버리기', '저장한 초안과 화면의 미저장 변경사항을 버릴까요? 현재 발행된 홈페이지는 유지됩니다.', '초안 버리기')) return;
+  const message=current.project&&!current.baseSha?'이 브라우저에 저장한 상세 내용과 미저장 변경사항이 삭제됩니다. 사이트에 표시 중인 카드는 유지됩니다.':
+    '저장한 초안과 화면의 미저장 변경사항을 버릴까요? 현재 발행된 홈페이지는 유지됩니다.';
+  if (!await confirmAction('초안 버리기',message,'초안 버리기')) return;
   await api(`/api/draft?page=${encodeURIComponent(current.page)}`, { method: 'DELETE', body: { revision: current.revision, draftId: current.draftId } });
-  const wasNew = !current.baseSha; changes = {}; await loadPages(); await openPage(wasNew ? 'index.html' : current.page); notice('초안을 버렸습니다.');
-});
-$('unpublish').onclick = () => run(async () => {
-  if (!await confirmAction('공개 페이지 내리기', '이 주소의 페이지가 더 이상 열리지 않게 됩니다. 홈 카드와 다른 페이지의 연결은 별도로 정리해야 합니다. GitHub의 과거 이력은 공개 상태로 남습니다.', '페이지 내리기')) return;
-  const result = await api(`/api/unpublish?page=${encodeURIComponent(current.page)}`, { method: 'POST', body: { baseSha: current.baseSha } });
-  changes = {}; current = null; await loadPages(); await openPage('index.html'); notice(result.message);
+  await loadPages();
+  if(current.project&&!current.baseSha)await showProjects();
+  else await openPage(current.page,activeTab);
+  notice('초안을 버렸습니다.');
 });
 $('new-project').onclick = () => run(async () => {
   if (!await leavePage()) return;
-  $('project-form').reset(); const select = $('project-form').elements.template; select.replaceChildren();
+  $('project-form').reset(); $('project-error').textContent='';const select = $('project-form').elements.template; select.replaceChildren(new Option('빈 상세 페이지',''));
   for (const page of pages.filter(p => !core(p.path) && !p.newPage)) { const option = document.createElement('option'); option.value = page.path; option.textContent = page.path; select.append(option); }
   $('project-dialog').showModal();
 });
 $('project-form').onsubmit = e => { e.preventDefault(); run(async () => {
   const form = new FormData(e.target); const page = form.get('slug')+'.html';
   await api('/api/projects', { method: 'POST', body: { title: form.get('title'), page, template: form.get('template') } });
-  $('project-dialog').close(); changes = {}; await loadPages(); await openPage(page); notice('새 프로젝트 초안을 만들었습니다. 복제된 문구·이미지·링크를 수정해 주세요.');
+  $('project-dialog').close(); await loadPages(); await openPage(page); notice('새 프로젝트를 임시저장했습니다. 썸네일과 사이트에 반영할 상태를 설정하세요.');
 }); };
 $('file-upload').onchange = () => { const file = $('file-upload').files[0]; $('file-upload').value = ''; if (!file) return;
   run(async () => {
-    const field=current.fields.find(f=>f.id===uploadField);
+    const field=projectUpload?null:current.fields.find(f=>f.id===uploadField);
     if(isPDFLink(field)&&file.type!=='application/pdf')throw new Error('PDF 파일을 선택해 주세요.');
-    if(['video','source'].includes(field?.tag)&&field?.attribute!=='poster'&&file.type!=='video/mp4')throw new Error('영상은 MP4 파일로 선택해 주세요.');
-    if((field?.tag==='img'||field?.attribute==='poster')&&!file.type.startsWith('image/'))throw new Error('이미지 파일을 선택해 주세요.');
+    if((['video','source'].includes(field?.tag)&&!['poster','srcset'].includes(field?.attribute))&&file.type!=='video/mp4')throw new Error('영상은 MP4 파일로 선택해 주세요.');
+    if((projectUpload||field?.tag==='img'||['poster','srcset'].includes(field?.attribute))&&!file.type.startsWith('image/'))throw new Error('이미지 파일을 선택해 주세요.');
     notice(file.type==='application/pdf'?'PDF를 저장하고 있습니다…':file.type==='video/mp4'?'영상을 저장하고 있습니다…':'이미지 용량을 최적화하고 있습니다…');
     const optimized=await optimizeImage(file);
     const result = await api('/api/uploads', { method: 'POST', body: optimized.file });
-    changes[uploadField] = file.type==='application/pdf' ? new URL(result.url, SITE_ORIGIN).href : result.url;
-    renderFields(); notice(optimized.note+' · 초안에 연결했습니다. 발행하면 GitHub에 저장됩니다.');
+    if(projectUpload)setProjectField(projectUpload,result.url);
+    else changes[uploadField] = file.type==='application/pdf' ? new URL(result.url, SITE_ORIGIN).href : result.url;
+    projectUpload=null;renderFields();updateButtons();notice(optimized.note+' · 초안에 연결했습니다.');
   });
 };
 let mediaItems=[],mediaTarget=null;
@@ -277,7 +374,7 @@ const sizeLabel=size=>size>=1048576?(size/1048576).toFixed(1)+' MB':Math.round(s
 async function openMedia(target=null){
  mediaTarget=target;
  const field=current?.fields.find(f=>f.id===target);
- $('media-kind').value=target?(['video','source'].includes(field?.tag)&&field?.attribute!=='poster'?'video':'image'):'all';$('media-kind').disabled=!!target;
+ $('media-kind').value=target?((['video','source'].includes(field?.tag)&&!['poster','srcset'].includes(field?.attribute))?'video':'image'):'all';$('media-kind').disabled=!!target;
  await run(async()=>{mediaItems=(await api('/api/media')).files;$('media-search').value='';renderMedia();$('media-dialog').showModal();});
 }
 function renderMedia(){
@@ -290,11 +387,15 @@ function renderMedia(){
   const label=document.createElement('p');label.textContent=item.label||item.name;card.append(label);
   const meta=document.createElement('small');meta.textContent=sizeLabel(item.size)+' · '+(item.published?'GitHub 저장됨':'이 브라우저의 임시 파일');card.append(meta);
   const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=fn;card.append(b);};
-  if(mediaTarget)action(videoFile(item)?'이 영상 사용':'이 이미지 사용',()=>{changes[mediaTarget]=item.url;$('media-dialog').close();renderFields();updateButtons();});
+  if(mediaTarget)action(videoFile(item)?'이 영상 사용':'이 이미지 사용',()=>{
+   if (['thumbnail','mobileThumbnail'].includes(mediaTarget))setProjectField(mediaTarget,item.url);
+   else changes[mediaTarget]=item.url;
+   $('media-dialog').close();renderFields();updateButtons();
+  });
   action('주소 복사',async()=>{try{await navigator.clipboard.writeText(new URL(item.url,SITE_ORIGIN).href);$('media-status').textContent='파일 주소를 복사했습니다.';}catch{$('media-status').textContent=new URL(item.url,SITE_ORIGIN).href;}});
   if(!item.published)action('GitHub에 저장',()=>run(async()=>{await api('/api/media',{method:'POST',body:{name:item.name}});mediaItems=(await api('/api/media')).files;renderMedia();}));
   action('삭제',()=>run(async()=>{
-   if(Object.values(changes).some(value=>String(value).includes(item.url)))throw new Error('현재 편집 중인 파일입니다. 먼저 연결을 변경해 주세요.');
+   if([...Object.values(changes),...Object.values(projectChanges)].some(value=>String(value).includes(item.url)))throw new Error('현재 편집 중인 파일입니다. 먼저 연결을 변경해 주세요.');
    if(!window.confirm('이 파일을 보관함에서 삭제할까요? 페이지나 저장된 초안에서 사용 중이면 삭제되지 않습니다.'))return;
    await api('/api/media',{method:'DELETE',body:{name:item.name}});mediaItems=(await api('/api/media')).files;renderMedia();
   }));
