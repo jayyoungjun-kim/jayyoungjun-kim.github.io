@@ -8,7 +8,7 @@ import { renderSectionEditor, revealSection } from './section-editor.js';
 import { templateNames } from '../lib/sections.js';
 import { GoogleAdmin } from '../lib/google-service.js';
 import { renderProjectList, renderProjectSettings, statuses } from './projects.js';
-import { disposeVisualCanvas } from './visual-canvas.js';
+import { disposeVisualCanvas, renderVisualCanvas } from './visual-canvas.js';
 const localPreview = __LOCAL_ADMIN_PREVIEW__;
 const siteOrigin = localPreview ? location.origin : SITE_ORIGIN;
 let service = new GoogleAdmin(REPOSITORY, SITE_ORIGIN, API_ORIGIN);
@@ -33,16 +33,18 @@ function setProjectField(key, value) {
 }
 function updateButtons() {
   const disabled = busy || !token || !current;
-  for (const id of ['save', 'preview', 'export-draft']) $(id).disabled = disabled;
-  $('undo-structure').hidden=activeTab==='project';
+  const reviewingHome = !!current?.published;
+  $('preview').disabled = disabled || reviewingHome;
+  $('export-draft').disabled = disabled;
+  $('undo-structure').hidden=activeTab==='project'||reviewingHome;
   $('undo-structure').disabled=disabled||!current?.undoAvailable;
-  $('save').disabled=disabled||!dirty();
+  $('save').disabled=disabled||reviewingHome||!dirty();
   $('publish').hidden = localPreview;
   $('publish').disabled = disabled || (!dirty() && (!current?.revision || current.projectApplied)) || current?.conflict;
   $('delete-project').hidden = localPreview || !current?.project;
   $('delete-project').disabled = disabled || current?.conflict;
   $('discard').disabled = disabled || !current?.revision;
-  if (current) $('draft-status').textContent = dirty() ? '저장하지 않은 변경사항이 있습니다.' : current.projectApplied ?
+  if (current) $('draft-status').textContent = reviewingHome ? '현재 공개된 홈 · 읽기 전용' : dirty() ? '저장하지 않은 변경사항이 있습니다.' : current.projectApplied ?
     '상세 편집 내용은 이 브라우저에 보관 중입니다.' : current.revision ?
     `이 브라우저의 초안 · ${new Date(current.updatedAt).toLocaleString('ko-KR')}` : '현재 발행된 내용';
 }
@@ -136,7 +138,7 @@ async function syncRemote(){
     const remoteChanged=!latest||current.baseSha!==latest.baseSha||JSON.stringify(current.baseCard)!==JSON.stringify(latest.baseCard);
     if(latest?.conflict || remoteChanged&&dirty()) {
       current.conflict=true;
-      $('conflict').hidden=false;
+      showConflict();
       updateButtons();
     } else if (!dirty()&&(remoteChanged||current.conflict)) {
       showPageData(latest,activeTab);
@@ -144,8 +146,16 @@ async function syncRemote(){
   }
   const decision=current?.project?'none':syncDecision(current,changes,result.pages);
   const introChanged=pages.find(p=>p.path==='JavaScript/script.js')?.sha!==result.pages.find(p=>p.path==='JavaScript/script.js')?.sha;
-  if(decision==='conflict'){
-   current.conflict=true;$('conflict').hidden=false;updateButtons();
+  const homeSha=result.pages.find(page=>page.path==='index.html')?.sha;
+  const refreshHome=current?.page==='index.html'&&current.revision&&!dirty()&&homeSha&&
+    (current.published?.baseSha??current.baseSha)!==homeSha;
+  if(refreshHome){
+   const latest=await api('/api/page?page=index.html');
+   if(!token||busy||epoch!==syncEpoch||current!==selected||dirty()||document.body.classList.contains('block-sorting')||document.querySelector('dialog[open]'))return;
+   showPageData(latest,activeTab);
+   $('sync-status').textContent='최신 공개본을 불러왔습니다.';
+  }else if(decision==='conflict'){
+   current.conflict=true;showConflict();updateButtons();
    $('sync-status').textContent='외부 변경 발견 · 편집 중인 내용은 보존했습니다';
   }else if(decision==='refresh'||decision==='removed'){
    const path=decision==='removed'?'index.html':current.page;
@@ -153,7 +163,7 @@ async function syncRemote(){
    // The user may have started typing or switched pages during the request.
    if(!token||busy||epoch!==syncEpoch||current!==selected||dirty()||current?.revision||document.body.classList.contains('block-sorting')||document.querySelector('dialog[open]'))return;
    current=latest;changes={};$('page-title').textContent=names[path]||current.title.replace(' — Jay Youngjun Kim','');$('page-path').textContent=path;
-   $('conflict').hidden=!current.conflict;renderFields();updateButtons();
+   showConflict();renderFields();updateButtons();
    $('sync-status').textContent='최신 변경을 반영했습니다 · '+new Date().toLocaleTimeString('ko-KR');
   }else{
    if(current?.conflict&&!current.project){current.conflict=false;$('conflict').hidden=true;updateButtons();}
@@ -230,10 +240,16 @@ function showPageData(data,tab=data.project?'project':'content') {
   current=data; changes={}; projectChanges={}; $('field-search').value='';
   $('page-title').textContent = data.project?.title || names[data.page] || current.title.replace(' — Jay Youngjun Kim', '');
   $('page-path').textContent = data.page;
-  $('conflict').hidden = !current.conflict;
+  showConflict();
   $('project-dashboard').hidden=true;$('page-editor').hidden=false;$('project-back').hidden=!data.project;
   $('tabs').querySelector('[data-tab="project"]').hidden=!data.project;
   renderPages();selectTab(tab);
+}
+function showConflict() {
+  $('conflict').hidden = !current?.conflict;
+  $('conflict-message').textContent = current?.published
+    ? '이 브라우저의 HOME 초안과 현재 원본의 버전이 달라 최신 홈을 표시합니다. 기존 초안은 백업할 수 있습니다. 최신 홈을 편집하려면 기존 초안을 버려 주세요.'
+    : '공개 원본이 변경되었습니다. 저장한 초안은 보관되어 있습니다. 초안을 백업하고 최신 공개본과 비교해 주세요.';
 }
 const imageCache=new Map();
 async function localImage(path){
@@ -244,6 +260,13 @@ async function localImage(path){
  try{const blob=await api('/api/uploads/'+address.pathname.split('/').pop());const url=URL.createObjectURL(blob);objectURLs.add(url);imageCache.set(path,url);return url;}catch{return address.href;}
 }
 function renderFields(){if(!current)return;
+ $('editor-controls').hidden=!!current.published;
+ if(current.published){
+  $('fields').hidden=false;
+  $('project-settings').hidden=true;
+  renderVisualCanvas($('fields'),{current:current.published,changes:{},siteOrigin,localImage,api,readOnly:true});
+  return;
+ }
  const isProjectSettings=activeTab==='project';
  $('project-settings').hidden=!isProjectSettings;
  $('fields').hidden=isProjectSettings;$('field-search-label').hidden=isProjectSettings;

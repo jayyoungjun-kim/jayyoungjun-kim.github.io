@@ -220,3 +220,25 @@ test('section edits remap dirty offsets, persist undo and reject stale requests'
  await assert.rejects(admin.request('/api/structure?page=index.html',{method:'POST',body:{...original,operation:{action:'remove',id:card.id}}}),{status:409});
  const undone=await admin.request('/api/undo?page=index.html',{method:'POST',body:{...changed,changes:{}}});assert.equal(undone.sections.filter(s=>s.kind==='card').length,original.sections.filter(s=>s.kind==='card').length);assert.equal(undone.title,'Changed longer title');assert.equal(undone.undoAvailable,false);assert.equal(writes.length,0);assert.ok(await store.get('drafts','index.html'));
 });
+
+test('an outdated HOME draft exposes the current public home while retaining the draft for backup',async()=>{
+  const {admin,files,store}=await fixture();
+  const page='index.html';
+  const original=files.get(page).source;
+  const historical=original.replace('<div class="contents home-contents" lang="en">','<div class="contents home-contents" lang="en"><div class="main-profile">Previous profile</div>');
+  assert.notEqual(historical,original);
+  const saved=await store.save({page,source:historical,baseSha:'previous-home'}, {revision:0});
+  const dashboard=await admin.request('/api/page?page=index.html');
+  assert.equal(dashboard.conflict,true);
+  assert.equal(dashboard.published.source,original);
+  assert.equal(dashboard.published.revision,0);
+  assert.ok(!dashboard.published.sections.some(section=>section.title==='소개 문구'));
+  const backup=await admin.request('/api/backup?page=index.html',{method:'POST',body:dashboard});
+  assert.equal(backup.source,historical);
+  assert.equal((await store.get('drafts',page)).revision,saved.revision);
+  await admin.request('/api/draft?page=index.html',{method:'DELETE',body:saved});
+  const fresh=await admin.request('/api/page?page=index.html');
+  assert.equal(fresh.source,original);
+  assert.equal(fresh.conflict,false);
+  assert.equal(fresh.published,undefined);
+});
