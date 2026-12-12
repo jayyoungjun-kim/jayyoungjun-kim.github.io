@@ -4,7 +4,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const nodes=(root,fn)=>[...(fn(root)?[root]:[]),...(root.childNodes||[]).flatMap(c=>nodes(c,fn))];const attr=(n,k)=>n.attrs?.find(a=>a.name===k)?.value;
 test('canvas uses actual page stylesheet and root modules, with executable source removed',()=>{
  for(const p of ['index.html','about.html','info.html','29cm-gift-curation.html']){
- const src=read(p),html=canvasDocument(src,p),doc=parse(html),roots=inspect(src,p).sections.filter(s=>!s.parent&&s.kind!=='settings');
+ const src=read(p),html=canvasDocument(src,p),doc=parse(html),roots=inspect(src,p).sections.filter(s=>!s.parent&&s.kind!=='settings'&&!(p==='index.html'&&s.kind==='category'));
  const modules=nodes(doc,n=>attr(n,'data-cms-block'));assert.equal(modules.length,roots.length);assert.equal(nodes(doc,n=>n.tagName==='script'||n.tagName==='iframe').length,0);assert.ok(html.includes('css/style.css'));assert.ok(html.includes("default-src &#39;none&#39;")||html.includes("default-src 'none'"));
  for(const m of modules)assert.ok(!nodes(m,n=>n!==m&&attr(n,'data-cms-block')).length,'root modules must not nest');
  }

@@ -242,3 +242,16 @@ test('an outdated HOME draft exposes the current public home while retaining the
   assert.equal(fresh.conflict,false);
   assert.equal(fresh.published,undefined);
 });
+
+test('previous revisions of INFO and project details have a separate latest preview',async()=>{
+  const {admin,files,store}=await fixture();
+  for(const [path,route] of [['info.html','page'],['29cm-gift-curation.html','project']]){
+    const live=files.get(path).source;
+    const source=live.replace('</title>',' — Prior version</title>');
+    await store.save({page:path,source,baseSha:'previous-page'},{revision:0});
+    const result=await admin.request('/api/'+route+'?page='+path);
+    assert.equal(result.conflict,true);
+    assert.equal(result.published.source,live);
+    assert.equal((await store.get('drafts',path)).source,source);
+  }
+});

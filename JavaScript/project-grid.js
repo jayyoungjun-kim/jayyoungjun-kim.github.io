@@ -9,7 +9,7 @@ export function getProjectCards(grid) {
   return projects.sort((left, right) => right.sortYear - left.sortYear);
 }
 
-export function mountProjectGrid(root) {
+export function mountProjectGrid(root, { remember = true, signal, filterState } = {}) {
   const filters = root.querySelector('.home-project-filters');
   const grid = root.querySelector('.home-project-grid');
   if (!filters || !grid) return;
@@ -23,7 +23,8 @@ export function mountProjectGrid(root) {
   const tagIds = new Set(projects.flatMap(({ tags }) =>
     tags.map(button => button.dataset.projectTag)
   ));
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const view = grid.ownerDocument?.defaultView ?? window;
+  const reducedMotion = view.matchMedia('(prefers-reduced-motion: reduce)');
   const indicator = filters.ownerDocument?.createElement('span');
   if (indicator) {
     indicator.className = 'home-project-filter-indicator';
@@ -54,7 +55,7 @@ export function mountProjectGrid(root) {
       for (const { card } of projects) {
         if (!card.hidden) previous.set(card, {
           bounds: card.getBoundingClientRect(),
-          opacity: getComputedStyle(card).opacity,
+          opacity: (view.getComputedStyle ? view.getComputedStyle(card) : getComputedStyle(card)).opacity,
         });
       }
     }
@@ -136,16 +137,19 @@ export function mountProjectGrid(root) {
 
   function selectFilter(selected, tag = '') {
     selected.checked = true;
-    const state = { ...window.history.state, projectFilter: selected.value };
-    if (tag) state.projectTag = tag;
-    else delete state.projectTag;
-    window.history.replaceState(state, '');
+    if (remember || filterState) {
+      const state = remember ? { ...view.history.state } : filterState;
+      state.projectFilter = selected.value;
+      if (tag) state.projectTag = tag;
+      else delete state.projectTag;
+      if (remember) view.history.replaceState(state, '');
+    }
     applyFilter(selected.value, tag, true);
     moveIndicator(selected, true);
   }
 
   function restoreFilter() {
-    const saved = window.history.state;
+    const saved = remember ? view.history.state : filterState;
     const tag = tagIds.has(saved?.projectTag) ? saved.projectTag : '';
     const selected = tag ? all : (
       radios.find(radio => radio.value === saved?.projectFilter)
@@ -160,12 +164,12 @@ export function mountProjectGrid(root) {
   restoreFilter();
   filters.addEventListener('change', event => {
     if (radios.includes(event.target)) selectFilter(event.target);
-  });
+  }, { signal });
   filters.addEventListener('click', event => {
     if (activeTag && (event.target === all || event.target.closest('label')?.control === all)) {
       selectFilter(all);
     }
-  });
+  }, { signal });
   grid.addEventListener('click', event => {
     const tag = event.target.closest('button[data-project-tag]')?.dataset.projectTag;
     if (!tagIds.has(tag)) return;
@@ -173,6 +177,7 @@ export function mountProjectGrid(root) {
     if (activeTag && filters.getBoundingClientRect().top < 0) {
       filters.scrollIntoView({ block: 'start' });
     }
-  });
+  }, { signal });
+  signal?.addEventListener('abort', cancelMotion, { once: true });
   return { restoreFilter, cancelMotion };
 }
