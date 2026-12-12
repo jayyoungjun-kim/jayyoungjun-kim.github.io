@@ -261,7 +261,9 @@ test('the intro editor previews link edits as part of HOME and publishes them wi
   const page='JavaScript/script.js';
   const data=await admin.request('/api/page?page='+page);
   const next='https://example.com/updated-studio';
-  const changes={'intro-simple-complex':next};
+  const links=JSON.parse(data.fields.find(field=>field.id==='intro-links').value);
+  links[0].url=next;
+  const changes={'intro-links':JSON.stringify(links)};
   const preview=await admin.request('/api/preview?page='+page,{method:'POST',body:{...data,changes}});
   assert.match(preview.html,/home-project-grid/);
   assert.ok(preview.html.includes('href="'+next+'"'));

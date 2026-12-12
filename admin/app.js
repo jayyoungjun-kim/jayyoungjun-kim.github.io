@@ -9,7 +9,7 @@ import { templateNames } from '../lib/sections.js';
 import { GoogleAdmin } from '../lib/google-service.js';
 import { renderProjectList, renderProjectSettings, statuses } from './projects.js';
 import { INTRO_PATH } from '../lib/content.js';
-import { renderHomeIntroEditor } from './home-intro-editor.js';
+import { disposeHomeIntroEditor, renderHomeIntroEditor } from './home-intro-editor.js';
 import { mountPortfolioPreview } from './portfolio-preview.js';
 import { disposeVisualCanvas, renderVisualCanvas } from './visual-canvas.js';
 const localPreview = __LOCAL_ADMIN_PREVIEW__;
@@ -223,6 +223,7 @@ function renderProjects() {
   });
 }
 async function showProjects() {
+  disposeHomeIntroEditor();
   catalog=await api('/api/projects');
   current=null;changes={};projectChanges={};
   disposeVisualCanvas();
@@ -280,6 +281,7 @@ async function localImage(path){
  try{const blob=await api('/api/uploads/'+address.pathname.split('/').pop());const url=URL.createObjectURL(blob);objectURLs.add(url);imageCache.set(path,url);return url;}catch{return address.href;}
 }
 function renderFields(){if(!current)return;
+ disposeHomeIntroEditor();
  $('editor-controls').hidden=reviewingPublished()&&!homeTab(current.page);
  if(current.page===INTRO_PATH&&(current.published||!reviewingPublished())){
   disposeVisualCanvas();

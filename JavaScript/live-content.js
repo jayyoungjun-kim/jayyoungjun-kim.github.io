@@ -53,7 +53,7 @@
    if(path==='index.html'){
     const r=await fetch(file('JavaScript/script.js',revision));
     if(r.ok&&wanted===revision){
-     const { homeIntroMarkup,readHomeIntro }=await import('./home-intro.js?links=1');
+     const { homeIntroMarkup,readHomeIntro }=await import('./home-intro.js?links=2');
      const intro=readHomeIntro(await r.text()),target=document.querySelector('.main-header-title');
      if(intro&&target&&wanted===revision)target.innerHTML=homeIntroMarkup(intro.text,intro.links);
     }

@@ -118,6 +118,9 @@ body{background:#f7f8fa;color:#20242b;font-family:Arial,'Apple SD Gothic Neo','M
  .project-panel{padding:18px}
 }
 
-.home-intro-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,380px);gap:24px;align-items:start}
-.home-intro-editor textarea{min-height:180px}
-@media(max-width:940px){.home-intro-editor{grid-template-columns:minmax(0,1fr);gap:0}}
+.home-intro-editor{max-width:1050px}
+.intro-rich-editor{min-height:180px}
+.intro-rich-editor[aria-readonly=true]{border-radius:8px}
+.intro-inline-link{color:#245bd2;text-decoration:underline;text-underline-offset:3px}
+.intro-link-help{margin:12px 0 0}
+.intro-link-selection{overflow-wrap:anywhere;max-height:8rem;overflow:auto}
