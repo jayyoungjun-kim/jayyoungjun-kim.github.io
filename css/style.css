@@ -103,10 +103,12 @@
 }
 
 .site-menu-icon {
-  font-size: 20px;
-  line-height: 1;
-  letter-spacing: 1px;
-  transform: translateY(-2px);
+  inline-size: 3px;
+  block-size: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: -6px 0 currentColor, 6px 0 currentColor;
+  font-size: 0;
 }
 
 .site-menu-options {
