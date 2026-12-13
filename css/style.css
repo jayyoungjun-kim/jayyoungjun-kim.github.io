@@ -14,7 +14,7 @@
 /* container */
 
 .container {
-  --gnb-height: 68px;
+  --gnb-height: 84px;
   --gnb-link-font-size: 16px;
   --gnb-link-line-height: 1.2;
   display: block;
