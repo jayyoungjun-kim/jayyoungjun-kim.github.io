@@ -14,7 +14,7 @@
 /* container */
 
 .container {
-  --gnb-top: 32px;
+  --home-intro-offset: 32px;
   --gnb-height: 52px;
   display: block;
 }
@@ -28,7 +28,7 @@
 /* gnb > container */
 .gnb-container {
   position: fixed;
-  inset-block-start: var(--gnb-top);
+  inset-block-start: 0;
   inset-inline: 0;
   z-index: 9999;
   display: flex;
@@ -36,10 +36,7 @@
   justify-content: center;
   gap: 4px;
   box-sizing: border-box;
-  width: max-content;
-  max-width: calc(100% - 24px);
   block-size: var(--gnb-height);
-  margin-inline: auto;
   padding-inline: 10px;
   font-size: 16px;
   transition: transform 220ms ease, opacity 180ms ease;
@@ -47,13 +44,11 @@
 
 .gnb-container:not(.site-menu),
 .site-menu > summary {
-  border-radius: 999px;
-  background: rgb(255 255 255 / 56%);
-  backdrop-filter: blur(12px) saturate(115%);
+  background: #fff;
 }
 
-.gnb-container.is-scroll-hidden:not(:focus-within):not([open]) {
-  transform: translateY(calc(-100% - var(--gnb-top)));
+.gnb-container.is-scroll-hidden:not(:focus-within, [open], :has(+ .site-menu:is(:focus-within, [open]))) {
+  transform: translateY(-100%);
   opacity: 0;
   pointer-events: none;
 }
@@ -113,8 +108,8 @@
   position: absolute;
   inset-block-start: calc(100% + 4px);
   inset-inline: auto 0;
+  border-radius: 999px;
   flex-direction: column;
-  max-width: none;
   block-size: auto;
   margin: 0;
   padding-block: 6px;
@@ -203,7 +198,7 @@ html[lang="en"]:not([data-editor-preview]) [data-locale="ko"] {
   --home-intro-gap: 200px;
   max-width: 1200px;
   margin-inline: auto;
-  padding-block: calc(var(--gnb-top) + var(--gnb-height) + var(--home-intro-gap)) var(--home-intro-gap);
+  padding-block: calc(var(--home-intro-offset) + var(--gnb-height) + var(--home-intro-gap)) var(--home-intro-gap);
   overflow: hidden;
   overflow-wrap: break-word;
 }
@@ -375,7 +370,7 @@ html[lang="en"]:not([data-editor-preview]) [data-locale="ko"] {
   margin: 0 0 40px;
   padding: 0;
   border: 0;
-  scroll-margin-block-start: calc(var(--gnb-top) + var(--gnb-height) + 12px);
+  scroll-margin-block-start: calc(var(--gnb-height) + 12px);
 }
 
 .home-project-filters label {
@@ -1542,7 +1537,7 @@ iframe {
 @media only screen and (min-width:0px) and (max-width:1023px) {
 
   .container {
-    --gnb-top: 16px;
+    --home-intro-offset: 16px;
   }
   
   /* ============  contents ============ */
