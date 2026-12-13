@@ -15,7 +15,7 @@
 
 .container {
   --home-intro-offset: 32px;
-  --gnb-height: 52px;
+  --gnb-height: 68px;
   display: block;
 }
 
@@ -78,7 +78,7 @@
 .site-menu {
   inset-inline: auto 24px;
   display: block;
-  inline-size: var(--gnb-height);
+  inline-size: 52px;
   block-size: auto;
   margin: 0;
   padding: 0;
