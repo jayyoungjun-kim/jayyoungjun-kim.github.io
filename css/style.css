@@ -107,15 +107,26 @@
 .site-menu-options {
   position: absolute;
   inset-block-start: calc(100% + 4px);
-  inset-inline: auto 0;
-  border-radius: 999px;
-  flex-direction: column;
-  block-size: auto;
-  margin: 0;
-  padding-block: 6px;
+  inset-inline-end: 0;
+  padding: 6px 12px;
+  border: 1px solid #eee;
+  background: #fff;
 }
 
-.site-menu-options button {
+.site-menu-language {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.site-menu-label {
+  margin-inline-end: 8px;
+  color: #666;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.site-menu-language button {
   justify-content: center;
   min-block-size: 40px;
   padding-block: 0;
@@ -127,11 +138,11 @@
   cursor: pointer;
 }
 
-.site-menu-options button[aria-pressed="false"] {
+.site-menu-language button[aria-pressed="false"] {
   color: #aaa;
 }
 
-.site-menu-options button[aria-pressed="false"]:is(:hover, :focus-visible) {
+.site-menu-language button[aria-pressed="false"]:is(:hover, :focus-visible) {
   color: #000;
 }
 

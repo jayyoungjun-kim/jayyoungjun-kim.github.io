@@ -19,7 +19,6 @@
     if (!menu) return;
     const korean = language === 'ko';
     menu.querySelector(':scope > summary').setAttribute('aria-label', korean ? '더 보기' : 'More options');
-    menu.querySelector('.site-menu-options').setAttribute('aria-label', korean ? '언어' : 'Language');
     for (const option of menu.querySelectorAll('button[name="language"]')) {
       option.setAttribute('aria-pressed', String(option.value === language));
     }
@@ -31,10 +30,11 @@
       menu = document.createElement('details');
       menu.className = 'gnb-container site-menu';
       menu.innerHTML = '<summary class="gnb-button"><span class="site-menu-icon" aria-hidden="true">...</span></summary>'
-        + '<div class="gnb-container site-menu-options" role="group">'
+        + '<div class="site-menu-options"><div class="site-menu-language" role="group" aria-labelledby="site-menu-language-label">'
+        + '<span class="site-menu-label" id="site-menu-language-label" lang="en">Language</span>'
         + '<button class="gnb-button" type="button" name="language" value="ko" lang="ko" aria-label="한국어">KR</button>'
         + '<button class="gnb-button" type="button" name="language" value="en" lang="en" aria-label="English">EN</button>'
-        + '</div>';
+        + '</div></div>';
       navigation.after(menu);
       const summary = menu.querySelector(':scope > summary');
       menu.addEventListener('click', event => {
