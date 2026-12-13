@@ -1550,6 +1550,10 @@ iframe {
   .container {
     --home-intro-offset: 16px;
   }
+
+  .gnb-container:not(.site-menu) {
+    font-size: 14px;
+  }
   
   /* ============  contents ============ */
 
