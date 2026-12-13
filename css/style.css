@@ -212,10 +212,14 @@ html[lang="en"]:not([data-editor-preview]) [data-locale="ko"] {
 
 .main-header {
   --home-intro-gap: 200px;
+  /* Center the visible text, accounting for the different line box sizes. */
+  --home-intro-optical-offset: 3px;
   --gnb-label-bottom: calc((var(--gnb-height) + var(--gnb-link-font-size) * var(--gnb-link-line-height)) / 2);
   max-width: 1200px;
   margin-inline: auto;
-  padding-block: calc(var(--gnb-label-bottom) + var(--home-intro-gap)) var(--home-intro-gap);
+  padding-block:
+    calc(var(--gnb-label-bottom) + var(--home-intro-gap) - var(--home-intro-optical-offset))
+    calc(var(--home-intro-gap) + var(--home-intro-optical-offset));
   overflow: hidden;
   overflow-wrap: break-word;
 }
@@ -1579,6 +1583,7 @@ iframe {
 
   .main-header {
     --home-intro-gap: 120px;
+    --home-intro-optical-offset: 2px;
   }
 
   .main-header-title {
