@@ -14,8 +14,9 @@
 /* container */
 
 .container {
-  --home-intro-offset: 32px;
   --gnb-height: 68px;
+  --gnb-link-font-size: 16px;
+  --gnb-link-line-height: 1.2;
   display: block;
 }
 
@@ -66,13 +67,17 @@
   align-items: center;
   padding-inline: clamp(10px, 3vw, 16px);
   font-weight: 500;
-  line-height: 1.2;
+  line-height: var(--gnb-link-line-height);
   text-align: center;
   white-space: nowrap;
 }
 
 .gnb-button:hover {
   color: #767676;
+}
+
+.gnb-container:not(.site-menu) > .gnb-button {
+  font-size: var(--gnb-link-font-size);
 }
 
 .site-menu {
@@ -207,9 +212,10 @@ html[lang="en"]:not([data-editor-preview]) [data-locale="ko"] {
 
 .main-header {
   --home-intro-gap: 200px;
+  --gnb-label-bottom: calc((var(--gnb-height) + var(--gnb-link-font-size) * var(--gnb-link-line-height)) / 2);
   max-width: 1200px;
   margin-inline: auto;
-  padding-block: calc(var(--home-intro-offset) + var(--gnb-height) + var(--home-intro-gap)) var(--home-intro-gap);
+  padding-block: calc(var(--gnb-label-bottom) + var(--home-intro-gap)) var(--home-intro-gap);
   overflow: hidden;
   overflow-wrap: break-word;
 }
@@ -1548,11 +1554,7 @@ iframe {
 @media only screen and (min-width:0px) and (max-width:1023px) {
 
   .container {
-    --home-intro-offset: 16px;
-  }
-
-  .gnb-container:not(.site-menu) {
-    font-size: 14px;
+    --gnb-link-font-size: 14px;
   }
   
   /* ============  contents ============ */
