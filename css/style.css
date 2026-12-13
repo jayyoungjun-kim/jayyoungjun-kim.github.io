@@ -113,6 +113,7 @@
   position: absolute;
   inset-block-start: calc(100% + 4px);
   inset-inline-end: 0;
+  inline-size: max-content;
   padding: 6px 12px;
   border: 1px solid #eee;
   background: #fff;
@@ -120,8 +121,8 @@
 
 .site-menu-language {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(2, max-content);
+  gap: 4px 20px;
 }
 
 .site-menu-label {
@@ -132,9 +133,10 @@
 }
 
 .site-menu-language button {
-  justify-content: center;
+  justify-content: flex-start;
+  min-inline-size: 24px;
   min-block-size: 40px;
-  padding-block: 0;
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
